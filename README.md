@@ -6,32 +6,29 @@ This is the code for the plugin, its engine and its presets. It doesn't include 
 
 ## Building it
 
-On a Mac, with Xcode's command line tools, CMake 3.21 or later and Ninja:
+On a Mac, with Xcode's command line tools, CMake 3.27 or later and Ninja:
 
 ```bash
 cd clap
-./fetch-deps.sh  # gets what it's built with into deps/
-make             # builds into build/plugins
-make install     # and puts the plugins in your Library
+make          # gets what it's built with into deps/, and builds into build/plugins
+make install  # and puts the plugins in your Library
 ```
 
 On Linux it needs clang, GTK 3 and WebKitGTK 4.1 (`libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Ubuntu) as well:
 
 ```bash
 cd clap
-./fetch-deps.sh
-CC=clang CXX=clang++ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target tonreto-piano_clap tonreto-piano_vst3
+make CC=clang CXX=clang++
 ```
 
-`clap/installer/linux-and-windows.sh` makes the downloads for both Linux and Windows on any Intel or AMD Linux with bubblewrap, in an Ubuntu 22.04 of its own that takes about 2.5 GB. `make installer` makes the Mac's.
+The downloads are made by `make installer-mac` on a Mac, and by `make installer-linux` and `make installer-windows` on Ubuntu 22.04, where `installer/linux/tools.sh` and `installer/windows/tools.sh` install what each needs.
 
 ## Checking an installer
 
 [GitHub builds the installers](.github/workflows/installers.yml) from each version's tag, and signs a receipt that says which commit each one came from. [GitHub's command line tool](https://cli.github.com/) checks a download against it:
 
 ```bash
-gh attestation verify tonreto-keys-macos.pkg -R stun-s/tonreto-keys
+gh attestation verify <the file> -R stun-s/tonreto-keys
 ```
 
 ## What's here

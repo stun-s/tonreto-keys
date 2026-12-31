@@ -1,13 +1,13 @@
 #!/bin/sh
-# Makes the Mac's installer, build/tonreto-keys-macos.pkg, of the CLAP, the VST3 and the Audio Unit in build/plugins.
-#   make installer
+# Makes the Mac's installer, build/tonreto-keys-<version>-macos.pkg, of the CLAP, the VST3 and the Audio Unit in build/plugins.
+#   make installer-mac
 # It puts them in the Library of whoever opens it, so it asks for no password. What an installer puts there isn't marked as a
 # download, so once macOS has been told to allow the installer, a host loads the plugins with nothing more to allow.
 # It isn't signed. Once there's a Developer ID, the plugins are signed with it before this, and productsign and notarytool come after.
 set -e
 cd "$(dirname "$0")/../.."
-NAME="Tonreto Keys" OUT=build/tonreto-keys-macos.pkg WORK=build/installer
 VERSION=$(sed -n 's/^project(.* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+NAME="Tonreto Keys" OUT=build/tonreto-keys-$VERSION-macos.pkg WORK=build/installer
 rm -rf "$WORK" "$OUT"; mkdir -p "$WORK/words"
 sed "s/VERSION/$VERSION/" installer/mac/welcome.txt > "$WORK/words/welcome.txt"; cp installer/mac/conclusion.txt "$WORK/words/"
 

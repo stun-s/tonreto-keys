@@ -15,39 +15,46 @@ jobs:
         if: github.ref_type == 'tag'
         run: test "$GITHUB_REF_NAME" = "v$(sed -n 's/^project(.* VERSION \([0-9.]*\).*/\1/p' clap/CMakeLists.txt)"
       - working-directory: clap
-        run: |
-          ./fetch-deps.sh
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTANDALONE_APP=OFF
-          make installer
+        run: make installer-mac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: mac
-          path: clap/build/tonreto-keys-macos.pkg
+          path: clap/build/tonreto-keys-*-macos.pkg
           if-no-files-found: error
 
-  linux-and-windows:
+  linux:
     runs-on: ubuntu-24.04
+    container: ubuntu:22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Let bubblewrap make a system of its own, which this Ubuntu stops it doing
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - working-directory: clap
         run: |
-          ./fetch-deps.sh
-          installer/linux-and-windows.sh
+          installer/linux/tools.sh
+          make installer-linux
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: linux-and-windows
-          path: |
-            clap/build/tonreto-keys-linux.tar.gz
-            clap/build/tonreto-keys-windows.exe
+          name: linux
+          path: clap/build/tonreto-keys-*-linux.tar.gz
+          if-no-files-found: error
+
+  windows:
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - working-directory: clap
+        run: |
+          installer/windows/tools.sh
+          make installer-windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows
+          path: clap/build/tonreto-keys-*-windows.exe
           if-no-files-found: error
 
   release:
     if: github.ref_type == 'tag'
-    needs: [mac, linux-and-windows]
+    needs: [mac, linux, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

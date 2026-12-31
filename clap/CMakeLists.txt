@@ -1,6 +1,6 @@
 # The piano as a CLAP, and the VST3, Audio Unit and standalone app clap-wrapper makes of it. ./fetch-deps.sh first puts
 # what it's built with in deps/. The Makefile beside this says the usual ways to build it.
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.27)
 set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "The oldest macOS it runs on")
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "The Macs it runs on, Apple silicon and Intel. One alone builds in half the time")
 project(tonreto-piano VERSION 0.1.1 LANGUAGES C CXX)   # the one place the version is written, which everything else reads

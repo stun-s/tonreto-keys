@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Tonreto Keys</title>
+<style>
+  /* A rem is one design unit at 1080 × 620. The sections stretch independently. */
+  /* Every color, by what it's for, so a second block like this one is a second theme. Vermilion is the piano, teal the
+     recording of it, and amber what leaves it. Each has a color and a halo for its values, which sit in a display along
+     the foot of their section. A display is plain color on a light ground and glows only on a dark one, since a halo
+     needs darkness round it. */
+  :root {
+    font-size: min(.092593vw, .16129vh);
+    --paper:#e9ebe5; --ink:#1b2222; --rail:#c5c7be; --scale:#a9aaa0; --off:#b8bcb6; --focus:#537fb5;
+    --line:color-mix(in srgb,var(--ink) 28%,var(--paper));   /* between two sections */
+    --strip:38rem;   /* how tall the display along the foot of a section is */
+    --ivory:#fffdf4; --ebony:#111718; --display:#f7f7f0;
+    --piano:#df431c; --piano-lit:#c2340e; --piano-halo:none;
+    --studio:#235e61; --studio-lit:#235e61; --studio-halo:none;
+    --field:#f7f7f0; --field-grid:#dcded5; --field-shadow:#cfd1c8;   /* a chart's ground, its lines, and what a curve takes away */
+    --output:#f79056; --output-deep:#e2782c; --output-lit:#a84c0b; --output-halo:none;
+  }
+  body { --accent:var(--piano); --lit:var(--piano-lit); --halo:var(--piano-halo) }
+  #EQ,#Reverb { --accent:var(--studio); --lit:var(--studio-lit); --halo:var(--studio-halo) }
+  #Output,#Gain { --accent:var(--output); --lit:var(--output-lit); --halo:var(--output-halo) }
+  * { box-sizing:border-box }
+  body {
+    margin:0; height:100vh; overflow:hidden; background:var(--paper); color:var(--ink);
+    font:15rem "Helvetica Neue",Helvetica,Arial,sans-serif; letter-spacing:-.3rem;
+    user-select:none; -webkit-user-select:none; display:grid; grid-template-rows:60rem minmax(0,1fr) 84rem 48rem;
+    padding:0 32rem;
+  }
+  button { background:none; color:inherit; font:inherit; border:0; cursor:pointer }
+  :focus-visible { outline:2rem solid var(--focus); outline-offset:2rem }
+  header,footer,.menu button,h2,.body { display:flex; align-items:center }
+  header { gap:36rem; position:relative; z-index:2; padding-top:14rem }
+  strong { font-size:30rem; letter-spacing:-.062em; white-space:nowrap }
+  strong span { font-weight:400; letter-spacing:-.05em }
+  #piano-label { position:absolute; clip-path:inset(50%) }
+  /* The line under the header goes up round the tab that's open and down again, so the tab is one with its page. Each foot
+     is a quarter turn in a square of its own, and what's outside the turn is painted over in the page's color, since the
+     line and the tab's straight side run on under it. None is open while the list of pianos is */
+  .tabs { margin-left:auto; align-self:flex-end; display:flex }
+  .tabs button {
+    position:relative; height:44rem; margin-bottom:-2rem; padding:0 20rem 8rem; border:2rem solid transparent; border-bottom:0;
+    font-size:17rem; font-weight:600; letter-spacing:-.4rem; color:color-mix(in srgb,var(--ink) 68%,var(--paper));
+  }
+  header:not(.listing) .tabs [aria-selected=true] { color:var(--ink); background:var(--paper); border-color:var(--ink); border-radius:10rem 10rem 0 0; box-shadow:0 1px var(--paper) }   /* a pixel over the line, as for the feet */
+  header:not(.listing) .tabs [aria-selected=true]:before,header:not(.listing) .tabs [aria-selected=true]:after {
+    content:''; box-sizing:border-box; position:absolute; bottom:0; left:-10rem; width:10rem; height:10rem; border:solid var(--ink); border-width:0 2rem 2rem 0;
+    border-bottom-right-radius:10rem; box-shadow:0 0 0 10rem var(--paper); clip-path:inset(0 -1px -1px 0);   /* a pixel over, for a side that falls between two */
+  }
+  header:not(.listing) .tabs [aria-selected=true]:after { left:auto; right:-10rem; transform:scaleX(-1) }
+  .menu button { gap:10rem; padding:4rem 0; font-size:21rem; font-weight:500 }
+  .menu [aria-expanded=true] svg { transform:rotate(180deg) }
+  /* The pianos, unfolded under the name of the one playing and in line with it. Up to four take the table's top row, and
+     more are as tall as they need. What a preset moves is beside its name, where the table's second column starts */
+  .index {
+    grid-area:2/1; z-index:1; align-self:start; height:calc((100% - 4rem)*9/19 + 2rem); margin:0 -32rem; padding:0; list-style:none; overflow-y:auto; background:var(--paper); border-top:2rem solid;
+    display:grid; grid-auto-rows:minmax(42rem,1fr);
+  }
+  .index:has(li:nth-child(5)) { height:auto; max-height:100% }
+  .index:has(~ #Sound[hidden]) { border-bottom:2rem solid }   /* no line of another page's own is there to end it */
+  .index[hidden] { display:none }
+  .index:focus { outline:none }
+  .index li { display:grid; grid-template-columns:446fr 634fr; align-items:center; min-width:0; border-bottom:1px solid var(--line); white-space:nowrap; cursor:pointer }
+  .index li:last-child { border-bottom:0 }
+  .index b { padding-left:var(--at); font-size:21rem; font-weight:500 }
+  .index span { padding:0 32rem 0 16rem; font-size:13rem; letter-spacing:-.15rem; opacity:.7; overflow:hidden; text-overflow:ellipsis }
+  .index .active { background:color-mix(in srgb,var(--ink) 7%,var(--paper)) }
+  .index [aria-selected=true] { background:var(--field) }   /* the one playing, on the white of a live value */
+  .index [aria-selected=true] b { color:var(--accent) }
+  /* A table from edge to edge of the window, a section to a cell, and the keys close it. What's in a cell starts as far in
+     as in any other, and at the window's edges it's in line with the header */
+  main { grid-area:2/1; display:grid; margin:0 -32rem; padding-bottom:2rem; border-top:2rem solid; min-height:0 }   /* the keys' own line is over the last 2 */
+  main[hidden] { display:none }
+  #Sound { grid-template-columns:446fr 256fr 378fr; grid-template-rows:minmax(0,9fr) minmax(0,10fr) }
+  #Velocity { grid-template-columns:1fr 1fr; grid-template-rows:minmax(0,1fr) }
+  section { --left:16rem; --right:16rem; border-left:1px solid var(--line); display:flex; flex-direction:column; min-width:0; min-height:0; color:var(--ink) }
+  #Tone,#Ring,#Touch { --left:32rem; border-left:0 }
+  #EQ,#Output,#Gain { --right:32rem }
+  #Ring,#Reverb,#Output { border-top:1px solid var(--line) }
+  h2,.body,.said { padding:0 var(--right) 0 var(--left) }
+  h2 { height:45rem; font-size:19rem; letter-spacing:-.7rem; gap:10rem; margin:0; flex:none }
+  h2 svg { width:37rem; height:26rem; color:var(--accent); fill:none; stroke:currentColor; stroke-width:2.5 }
+  h2 button,.row button { margin-left:auto; width:62rem; font-size:13rem; font-weight:600; padding:5rem 0; border:1px solid }   /* one width, on or off */
+  h2 button[aria-pressed]:before,.row button[aria-pressed]:before { content:''; display:inline-block; width:7rem; height:7rem; border-radius:50%; margin-right:7rem; background:var(--accent) }
+  h2 button[aria-pressed=false]:before,.row button[aria-pressed=false]:before { background:var(--off) }
+  .body { flex:1; align-items:stretch; gap:10rem; position:relative; isolation:isolate }
+  .body:after { content:''; position:absolute; inset:auto 0 0; height:var(--strip); background:var(--display); z-index:-1 }
+  .control {
+    flex:1; display:flex; flex-direction:column; gap:3rem; justify-content:flex-end; align-items:center;
+    font-weight:500; cursor:ns-resize; touch-action:pan-y; min-width:0;
+  }
+  .control label { cursor:inherit; white-space:nowrap }
+  output { font:14rem/var(--strip) Menlo,Consolas,monospace; letter-spacing:-.3rem; white-space:nowrap; color:var(--lit); text-shadow:var(--halo) }
+  .control output { margin-top:7rem }
+  .bypass .control { opacity:.4 }
+  .bypass output { text-shadow:none }
+  /* Color runs from where the fit put a control, which a mark shows, to where it stands */
+  .knob,.track { touch-action:none }   /* a finger on its face turns it, and on its name or value scrolls the page the panel's in */
+  .knob { position:relative; width:72rem; height:72rem; display:grid; place-items:center }
+  .knob svg { position:absolute; width:100%; height:100%; inset:0; overflow:visible }
+  .cap { position:relative; width:70%; height:70%; border-radius:50%; background:var(--ink); transform:rotate(var(--angle)) }
+  .cap:before,.cap:after { content:''; position:absolute; left:50%; transform:translateX(-50%); background:var(--paper) }
+  .cap:before { width:3rem; height:45%; top:0 }
+  .cap:after { width:6rem; height:6rem; top:calc(50% - 3rem); border-radius:50% }
+  #Output .control:last-child .knob { width:88rem; height:88rem }
+  .track { position:relative; width:3rem; height:62rem; margin-bottom:7rem; background:var(--rail); isolation:isolate }
+  .track:before {   /* a line every 6 dB, and 0 in ink */
+    content:''; position:absolute; inset:0 -14rem; z-index:-1;
+    background:linear-gradient(var(--ink),var(--ink)) 0 50%/100% 1px no-repeat,repeating-linear-gradient(0deg,var(--scale) 0 1px,transparent 1px calc(25% - .25px));
+  }
+  .track i { position:absolute; width:100%; background:var(--accent); bottom:min(var(--pos),var(--zero)); height:calc(max(var(--pos),var(--zero)) - min(var(--pos),var(--zero))) }
+  .track b { position:absolute; width:32rem; height:10rem; left:-14.5rem; bottom:var(--pos); transform:translateY(50%); background:var(--ink) }
+  #keyboard { grid-area:3/1; position:relative; z-index:1; margin:0 -32rem; width:calc(100% + 64rem); height:100%; touch-action:none; background:var(--ebony); box-shadow:0 -2rem var(--ebony) }
+  .lit { pointer-events:none; fill:var(--accent) }
+  /* The two curves a note goes through, each a bar for every velocity it can be played at. What a curve adds to a straight
+     line is strong, and what it takes away is left as a shadow, so it shows how far it's been moved */
+  .chart { position:absolute; top:0; left:calc(var(--left) - 14rem); width:calc(100% - var(--left) - var(--right) + 30rem); height:calc(100% - var(--strip)); --trace:var(--accent); background:var(--field); font:11rem Menlo,Consolas,monospace; touch-action:pan-y; cursor:crosshair }   /* out of the flow, or its viewBox holds it at its old size as the window shrinks. Its numbers start where the heading does */
+  #Velocity .body { background:var(--field) }
+  #Gain .chart { --trace:var(--output-deep) }
+  .chart text { fill:var(--ink); opacity:.62 }
+  .chart path { fill:none }
+  .grid { stroke:var(--field-grid) }
+  .bars { stroke:var(--trace); opacity:.42 }
+  .less { stroke:var(--field-shadow) }
+  .more { stroke:var(--trace) }
+  .line { stroke:var(--trace); stroke-width:2.5rem; stroke-linejoin:round }
+  /* The note last played, its bar lit in full and a dot where it lands on the curve, which shows among strong bars too */
+  .last { stroke:var(--trace) }
+  .spot { fill:var(--trace); stroke:var(--field); stroke-width:2rem; pointer-events:none }
+  .chart .knot { cursor:grab; touch-action:none }   /* a finger on a point drags it, and anywhere else up or down scrolls the page the panel's in */
+  .chart .mark { fill:var(--ink); stroke:var(--field); stroke-width:1.5 }
+  .chart .reach { fill:transparent }
+  .chart:focus,.chart g:focus { outline:none }   /* a press on the ground focuses the chart itself, and Chromium rings it */
+  .chart g:focus-visible .mark { fill:var(--focus) }
+  .said { position:absolute; inset:auto 0 0; height:var(--strip); display:flex; justify-content:space-between; align-items:center }
+  .said span { color:var(--lit); opacity:.95; font-size:13rem; margin-right:8rem }
+  /* How the piano is worked out, a row to a setting. What it does is beside its name, where the table's second column
+     starts, so the foot has nothing to add */
+  #Advanced { align-content:start }
+  .row { --left:32rem; --right:16rem; display:grid; grid-template-columns:446fr 634fr; align-items:center; min-height:84rem; padding:12rem 0; border-bottom:1px solid var(--line) }
+  .row div { display:flex; align-items:center; gap:32rem; padding:0 32rem 0 16rem }
+  .row p { margin:0; max-width:492rem; line-height:1.4; letter-spacing:-.2rem }
+  footer { grid-area:4/1; position:relative; font-weight:600 }
+  /* The lever tips as the pedal goes down */
+  #sustainPedal {
+    position:absolute; left:50%; transform:translateX(-50%); width:104rem; height:32rem; padding:0; border:1px solid;
+    display:flex; align-items:center; justify-content:center; gap:9rem; font-size:14rem;
+  }
+  #sustainPedal svg { width:30rem; height:20rem; overflow:visible }
+  .lever { fill:currentColor; transform-origin:3px 10.5px; transition:transform 90ms ease-out }
+  #sustainPedal[aria-pressed=true] { background:var(--ink); color:var(--paper) }
+  #sustainPedal[aria-pressed=true] .lever { transform:rotate(15deg); fill:var(--accent) }
+  @media (prefers-reduced-motion:reduce) { .lever { transition:none } }
+  /* What the control under the pointer does, and nothing with none there */
+  #said { width:43%; font-weight:400; font-size:12.5rem; line-height:1.28; letter-spacing:-.15rem }
+  #said b { margin-right:3rem }
+</style>
+<header>
+  <strong>Tonreto <span>Keys</span></strong><div id="top-piano"></div>
+  <div class="tabs" role="tablist" aria-label="Pages">
+    <button id="tab-Sound" role="tab" aria-controls="Sound" aria-selected="true">Sound</button>
+    <button id="tab-Velocity" role="tab" aria-controls="Velocity" aria-selected="false" tabindex="-1">Velocity</button>
+    <button id="tab-Advanced" role="tab" aria-controls="Advanced" aria-selected="false" tabindex="-1" hidden>Advanced</button>
+  </div>
+</header>
+<main id="Sound" role="tabpanel" aria-labelledby="tab-Sound">
+  <section id="Tone"><h2><svg viewBox="0 0 42 28"><path fill="currentColor" stroke="none" d="M2 25L18 2H23L9 25Z M12 25L26 2H33L19 25Z"/><circle cx="33" cy="19" r="6" fill="currentColor"/></svg>Hammer</h2></section>
+  <section id="Dampers"><h2><svg viewBox="0 0 42 28"><path fill="currentColor" stroke="none" d="M9 5.5a12 12 0 0 0 24 0Z"/><path d="M1 19H41M1 25H41" stroke-width="3"/></svg>Dampers</h2></section>
+  <section id="EQ"><h2><svg viewBox="0 0 42 28"><path fill="currentColor" stroke="none" d="M2 2h11v24h-11ZM17 2h7v24h-7ZM28 2h4v24h-4ZM35.5 2h2v24h-2ZM40.5 2h1v24h-1Z"/></svg>EQ</h2></section>
+  <section id="Ring"><h2><svg viewBox="0 0 42 28"><path d="M1 14Q7.67 -6 14.33 14T27.67 14T41 14M1 14Q7.67 34 14.33 14T27.67 14T41 14"/></svg>Strings</h2></section>
+  <section id="Reverb"><h2><svg viewBox="0 0 42 28"><path fill="currentColor" stroke="none" d="M2 26V2H40V26H34V8H8V26ZM13 26V13H29V26H24V18H18V26Z"/></svg>Reverb</h2></section>
+  <section id="Output"><h2><svg viewBox="0 0 42 28"><path d="M2 10H8L17 4V24L8 18H2Z" fill="currentColor"/><path d="M23 8Q29 14 23 20M28 5Q38 14 28 23M34 2Q46 14 34 26"/></svg>Output</h2></section>
+</main>
+<main id="Velocity" role="tabpanel" aria-labelledby="tab-Velocity" hidden>
+  <section id="Touch"><h2><svg viewBox="0 0 42 28"><path fill="currentColor" stroke="none" d="M2 26V21H8V26ZM10 26V17H16V26ZM18 26V12H24V26ZM26 26V7H32V26ZM34 26V2H40V26Z"/></svg>MIDI response<button class="reset">Reset</button></h2></section>
+  <section id="Gain"><h2><svg viewBox="0 0 42 28"><path d="M40 3L3 14L40 25" stroke-width="4"/></svg>Gain response<button class="reset">Reset</button></h2></section>
+</main>
+<main id="Advanced" role="tabpanel" aria-labelledby="tab-Advanced" hidden></main>
+<svg id="keyboard" aria-label="Piano keyboard"></svg>
+<footer>
+  <span id="said"></span>
+  <button id="sustainPedal" aria-label="Sustain pedal" aria-pressed="false"><svg viewBox="0 0 42 28" aria-hidden="true"><path class="lever" d="M3 7H34A3.5 3.5 0 0 1 34 14H3Z"/><path d="M1 25.5H41" stroke="currentColor" stroke-width="3"/></svg>Pedal</button>
+</footer>
+<script>
+const $ = id => document.getElementById(id);
+const SVG = 'http://www.w3.org/2000/svg';
+const el = (name, attrs, parent) => { const e = document.createElementNS(SVG, name); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+const MIDIS = Array.from({length:88}, (_,i) => i + 21);
+const state = {held:new Map(), keys:null};   // held: the key under each finger, or the pointer
+let described = [];   // the settings, as the host tells of them
+// Two taps of a finger in one place, which Safari on a phone doesn't tell of as a dblclick
+function tapTwice(target, act) {
+  let down = null, first = null; const near = (e, p, far) => Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) < far;
+  target.addEventListener('pointerdown', e => { down = e.pointerType === 'touch' ? e : null; });
+  target.addEventListener('pointerup', e => {
+    if (!down || !near(e, down, 14) || e.timeStamp - down.timeStamp > 300) { first = null; return; }
+    if (first && near(e, first, 32) && e.timeStamp - first.timeStamp < 450) { first = null; act(); } else first = e;
+  });
+}
+// ---- What a control does, held over or focused ----
+const said = $('said'); let quiet = 0;
+function inform(s) {   // along the foot, where nothing's covered, and gone a moment after the pointer is so it doesn't flicker between two
+  clearTimeout(quiet);
+  if (s && s.about) { said.innerHTML = '<b></b> '; said.firstChild.textContent = s.name; said.append(s.about); }
+  else quiet = setTimeout(() => said.replaceChildren(), 160);
+}
+function tell(target, s) {
+  target.addEventListener('mouseenter', () => inform(s)); target.addEventListener('mouseleave', () => inform(null));
+  target.addEventListener('focusin', () => { if (target.matches(':focus-visible')) inform(s); }); target.addEventListener('focusout', () => inform(null));
+}
+
+// ---- The settings, each where its group says ----
+const controls = []; let handOn = -1;
+function hand(i, down) { handOn = down ? i : -1; tonreto_touch(i, down); }
+const say = (s, v) => {
+  if (s.off && +v <= s.lo) return 'Off';
+  const n = +v, z = Math.abs(n) < 0.005 ? 0 : n, sign = z > 0 ? '+' : '';
+  const said = s.unit === '×' ? `×${n.toFixed(2)}` : s.unit === 's' ? `${n.toFixed(2)} s` : s.unit === '' ? `${sign}${z.toFixed(2)}` : s.unit === '%' ? `${sign}${z.toFixed(1)}%`
+    : `${sign}${(Math.abs(z) < 0.05 ? 0 : z).toFixed(1)} ${s.unit}`;
+  return said.replace('-', '−');
+};
+function change(i, value) {
+  hand(i, true);
+  tonreto_move(i, value);
+  hand(i, false);
+}
+const nick = name => ({ 'Sympathetic resonance':'Resonance', 'Stereo width':'Width' })[name] || name;   // as short as its place needs
+// A dial, or a fader in the EQ
+function knob(s, i, holder) {
+  const fader = s.group === 'EQ';
+  const to = s.log ? Math.log : Number, from = s.log ? Math.exp : Number;
+  const lo = to(s.lo), hi = to(s.hi);
+  const clamp = u => Math.max(0, Math.min(1, u));
+  const at = v => clamp((to(v) - lo) / (hi - lo));
+  const turn = u => -135 + 270 * u;
+  let start = s.start, zero = at(start);   // where the preset chosen sets it
+  const box = document.createElement('div');
+  box.className = 'control';
+  box.tabIndex = 0;
+  box.setAttribute('role','slider');
+  box.setAttribute('aria-label', s.name);
+  box.setAttribute('aria-valuemin', s.lo);
+  box.setAttribute('aria-valuemax', s.hi);
+  box.setAttribute('aria-orientation', 'vertical');
+  const label = document.createElement('label'), out = document.createElement('output'), face = document.createElement('div');
+  label.textContent = nick(s.name);
+  let arc, mark;
+  if (fader) {
+    face.className = 'track';
+    face.append(document.createElement('i'), document.createElement('b'));
+  } else {
+    face.className = 'knob';
+    const svg = el('svg', { viewBox:'0 0 100 100', fill:'none', stroke:'currentColor' }, face), round = 'M20.3 79.7 A42 42 0 1 1 79.7 79.7';
+    for (const u of [0, 1]) el('path', { d:'M50 3v7', 'stroke-width':1.6, transform:`rotate(${turn(u)} 50 50)` }, svg);
+    mark = el('path', { d:'M50 -3v10', 'stroke-width':1.6 }, svg);
+    el('path', { d:round, stroke:'var(--rail)', 'stroke-width':4 }, svg);
+    arc = el('path', { d:round, stroke:'var(--accent)', 'stroke-width':4, pathLength:100 }, svg);
+    const cap = document.createElement('div');
+    cap.className = 'cap';
+    face.append(cap);
+  }
+  box.append(face, label, out);
+  holder.append(box);
+  tell(box, s);
+  let u, pointer, last, slack;   // slack: how far a finger still has to go before it turns anything, px
+  function begin(v) {
+    start = v; zero = at(v);
+    if (mark) mark.setAttribute('transform', `rotate(${turn(zero)} 50 50)`); else face.style.setProperty('--zero', zero * 100 + '%');
+  }
+  function draw(v) {
+    u = at(v);
+    if (arc) {
+      arc.setAttribute('stroke-dasharray', `0 ${100 * Math.min(u, zero)} ${100 * Math.abs(u - zero)} 200`);
+      face.style.setProperty('--angle', turn(u) + 'deg');
+    } else face.style.setProperty('--pos', u * 100 + '%');
+    out.textContent = say(s, v);
+    box.setAttribute('aria-valuenow', v);
+    box.setAttribute('aria-valuetext', out.textContent);
+  }
+  const value = x => from(lo + clamp(x) * (hi - lo));
+  const move = x => { const v = value(x); draw(v); tonreto_move(i, v); };
+  box.onpointerdown = e => {
+    if (handOn !== -1 || e.button !== 0 || e.pointerType === 'touch' && !face.contains(e.target)) return;
+    pointer = e.pointerId; slack = e.pointerType === 'touch' ? 6 : 0;
+    box.setPointerCapture(pointer);
+    last = e.clientY;
+    hand(i, true);
+    const r = face.getBoundingClientRect();
+    if (fader && !e.shiftKey && Math.abs(e.clientX - r.left) < 18) move((r.bottom - e.clientY) / r.height);
+  };
+  const end = () => { if (handOn === i) hand(i, false); };
+  box.onpointermove = e => {
+    if (handOn !== i || pointer !== e.pointerId) return;
+    if (!e.buttons) return end();
+    if (Math.abs(last - e.clientY) < slack) return;
+    if (slack) { slack = 0; last = e.clientY; return; }
+    move(u + (last - e.clientY) / ((fader ? face.clientHeight : 155) * (e.shiftKey ? 6 : 1)));
+    last = e.clientY;
+  };
+  box.onpointerup = box.onpointercancel = box.onlostpointercapture = end;
+  window.addEventListener('blur', end);
+  box.ondblclick = () => change(i, start); tapTwice(box, box.ondblclick);
+  box.onkeydown = e => {
+    const step = e.shiftKey ? .002 : .01;
+    if (e.key === 'Home') change(i, start);
+    else if (e.key.startsWith('Arrow')) change(i, value(u + (['ArrowUp','ArrowRight'].includes(e.key) ? step : -step)));
+    else return;
+    e.preventDefault();
+  };
+  begin(start); draw(start);
+  return { show(v, from) { if (from !== start) begin(from); else if (handOn === i) return; draw(v); } };
+}
+// What a preset does to the piano it's built on, by its dials, and nothing if it's the piano alone
+function asSet(k) {
+  const is = d => d.starts?.[k] ?? d.start, moved = described.filter(d => ['Tone', 'Ring', 'Dampers', 'EQ'].includes(d.group) && d.unit && Math.abs(is(d) - (d.unit === '×' ? 1 : 0)) > 1e-3);
+  const words = moved.map(d => `${nick(d.name)} ${say(d, is(d))}`); if (described.some(d => d.name === 'Reverb' && is(d) < .5)) words.unshift('No reverb');
+  const line = document.createElement('span'); line.textContent = words.slice(0, 4).join(', ') + (words.length > 4 ? ` and ${words.length - 4} more` : '');
+  return line;
+}
+function pianoMenu(s, i) {
+  const label = document.createElement('span'), menu = document.createElement('div'), button = document.createElement('button'), shown = document.createElement('span'), list = document.createElement('ul');
+  label.className = 'label'; label.id = 'piano-label'; label.textContent = 'Piano'; menu.className = 'menu';
+  button.type = 'button'; button.setAttribute('aria-haspopup', 'listbox'); button.setAttribute('aria-labelledby', 'piano-label piano-shown'); shown.id = 'piano-shown';
+  button.append(shown); button.insertAdjacentHTML('beforeend', '<svg width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>');
+  list.className = 'index'; list.hidden = true; list.setAttribute('role', 'listbox'); list.setAttribute('aria-labelledby', 'piano-label'); list.tabIndex = -1;
+  const options = s.choices.map((name, k) => {
+    const o = document.createElement('li'), b = document.createElement('b');
+    o.setAttribute('role', 'option'); o.id = `piano-${k}`; b.textContent = name; o.append(b, asSet(k));
+    o.addEventListener('pointerenter', () => mark(k, false)); o.addEventListener('click', () => choose(k));
+    list.append(o); return o;
+  });
+  const align = () => list.style.setProperty('--at', `${shown.getBoundingClientRect().left - list.getBoundingClientRect().left}px`);
+  let chosen = 0, active = 0;
+  const mark = (k, scroll = true) => { active = (k + options.length) % options.length; options.forEach((o, j) => o.classList.toggle('active', j === active)); list.setAttribute('aria-activedescendant', options[active].id); if (scroll) options[active].scrollIntoView({ block: 'nearest' }); };
+  const header = document.querySelector('header'), open = () => { list.hidden = false; align(); header.classList.add('listing'); button.setAttribute('aria-expanded', 'true'); mark(chosen); list.focus(); };
+  const close = (refocus) => { list.hidden = true; header.classList.remove('listing'); button.setAttribute('aria-expanded', 'false'); if (refocus) button.focus(); };
+  const choose = (k) => { close(true); hand(i, true); tonreto_move(i, k); hand(i, false); show(k); };   // the one already chosen too, which puts its dials back
+  const show = (v) => { chosen = Math.round(v); shown.textContent = s.choices[chosen]; options.forEach((o, j) => o.setAttribute('aria-selected', j === chosen)); };
+  button.addEventListener('click', () => (list.hidden ? open() : close(true)));
+  button.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); } });
+  list.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') mark(active + 1); else if (e.key === 'ArrowUp') mark(active - 1);
+    else if (e.key === 'Enter' || e.key === ' ') choose(active); else if (e.key === 'Escape' || e.key === 'Tab') close(true); else return;
+    e.preventDefault();
+  });
+  window.addEventListener('resize', () => { if (!list.hidden) align(); });
+  document.addEventListener('pointerdown', (e) => { if (!list.hidden && !menu.contains(e.target) && !list.contains(e.target)) close(false); });
+  menu.append(button); header.after(list); $('top-piano').append(label, menu);
+  return { show };
+}
+// A setting that's on or off. seen: what else shows which it is
+function toggle(s, i, seen) {
+  const sw = document.createElement('button');
+  sw.setAttribute('aria-label', s.name);
+  sw.onclick = () => change(i, sw.getAttribute('aria-pressed') === 'true' ? 0 : 1);
+  controls[i] = { show(v) {
+    sw.textContent = v >= .5 ? 'On' : 'Off';
+    sw.setAttribute('aria-pressed', v >= .5);
+    seen?.(v >= .5);
+  }};
+  return sw;
+}
+// A row of the Advanced page, whose tab is there only for a host with a setting for it
+function row(s, i) {
+  const line = document.createElement('div'), name = document.createElement('h2'), rest = document.createElement('div'), about = document.createElement('p'), sw = toggle(s, i);
+  line.className = 'row'; name.textContent = s.name; about.textContent = s.about; about.id = `about-${i}`; sw.setAttribute('aria-describedby', about.id);
+  rest.append(about, sw); line.append(name, rest); $('Advanced').append(line); $('tab-Advanced').hidden = false;
+}
+// The knobs go into their cards in this order, whatever order the settings come in
+const ORDER = ['Brightness', 'Strike', 'Attack', 'Variation', 'Sustain', 'Aftersound', 'Beating', 'Damper time', 'Sympathetic resonance', 'Decay', 'Wet', 'Low', 'Mid', 'High', 'Stereo width', 'Level'];
+function build(settings) {
+  document.querySelectorAll('#Sound section').forEach(section => {
+    const body = document.createElement('div');
+    body.className = 'body';
+    section.append(body);
+  });
+  const sorted = settings.map((s,i) => i).sort((a,b) => ORDER.indexOf(settings[a].name) - ORDER.indexOf(settings[b].name));
+  for (const i of sorted) {
+    const s = settings[i];
+    if (s.name === 'Piano') { controls[i] = pianoMenu(s, i); continue; }
+    if (s.group === 'Advanced') { row(s, i); continue; }
+    const section = $(s.name === 'Level' ? 'Output' : s.group);
+    if (s.choices[0] === 'Off') {
+      const sw = toggle(s, i, on => section.classList.toggle('bypass', !on));
+      section.querySelector('h2').append(sw);
+      tell(sw, s);
+    } else controls[i] = knob(s, i, section.querySelector('.body'));
+  }
+}
+
+// ---- The pages ----
+const tabs = [...document.querySelectorAll('.tabs button')];
+function openPage(tab) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute('aria-controls')).hidden = !on;
+  }
+}
+tabs.forEach(t => {
+  t.onclick = () => openPage(t);
+  t.onkeydown = e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const there = tabs.filter(t => !t.hidden), to = there[(there.indexOf(t) + (e.key === 'ArrowRight' ? 1 : there.length - 1)) % there.length];
+    openPage(to); to.focus(); e.preventDefault();
+  };
+});
+
+// ---- The curves a note goes through ----
+// A curve is what each of 128 velocities gives, straight from one of its points to the next. A point is a velocity and what
+// it gives, in whole numbers, and the first and last are always there. A harder key never gives less.
+const TOP = 127, CORNERS = [[0, 0], [TOP, TOP]], MANY = 24, kept = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+let lastNote = null;
+const between = (curve, v) => { const i = Math.min(TOP - 1, Math.floor(v)); return curve[i] + (v - i) * (curve[i + 1] - curve[i]); };
+function joined(points) {
+  let i = 0;
+  return Array.from({ length:TOP + 1 }, (_, v) => { while (v > points[i + 1][0]) i++; const [x0, y0] = points[i], [x1, y1] = points[i + 1]; return y0 + (y1 - y0) * (v - x0) / (x1 - x0); });
+}
+const STRAIGHT = joined(CORNERS);
+// The points with one of them moved, as far as its neighbors let it. The two ends keep their velocity
+const moved = (points, i, [x, y]) => points.map((q, j) => {
+  if (j !== i) return q;
+  const a = points[i - 1], b = points[i + 1]; return [a && b ? kept(Math.round(x), a[0] + 1, b[0] - 1) : q[0], kept(Math.round(y), a ? a[1] : 0, b ? b[1] : TOP)];
+});
+// The points with one more, and which it is. If its velocity has one already, that's moved to it
+function added(points, [x, y]) {
+  const v = kept(Math.round(x), 0, TOP), i = points.findIndex(q => q[0] >= v);
+  return [moved(points[i][0] === v ? points : [...points.slice(0, i), [v, y], ...points.slice(i)], i, [v, y]), i];
+}
+const removed = (points, i) => i && i < points.length - 1 ? points.filter((_, j) => j !== i) : moved(points, i, CORNERS[i ? 1 : 0]);   // an end goes back to its corner
+// The points of a curve the host has: where it turns. Between points at whole numbers it turns by 1/64 of 1/64 at least,
+// and a float holds it far closer than that. One that turns at more than MANY has the few that keep within a velocity of it
+function pointsOf(curve) {
+  const turns = [0]; for (let v = 1; v < TOP; v++) if (Math.abs(curve[v + 1] - 2 * curve[v] + curve[v - 1]) > 1.2e-4) turns.push(v); turns.push(TOP);
+  if (turns.length <= MANY) return turns.map(v => [v, Math.round(curve[v] * 1e3) / 1e3]);
+  const few = (a, b) => {
+    let most = .5, at = 0; for (let v = a + 1; v < b; v++) { const off = Math.abs(curve[v] - curve[a] - (curve[b] - curve[a]) * (v - a) / (b - a)); if (off > most) { most = off; at = v; } }
+    return at ? [...few(a, at), ...few(at, b).slice(1)] : [a, b];
+  };
+  return few(0, TOP).map(v => [v, Math.round(curve[v])]);
+}
+const speedOf = v => Promise.resolve(tonreto_look('speed', 60, v / TOP)).then(r => r && r[0]);
+function chart(which, home, says) {   // says: the names of what a velocity gives, and with a second, `of`, its words from both blows' speeds
+  const body = document.createElement('div'), svg = el('svg', { class:'chart', role:'group', 'aria-label':home.querySelector('h2').firstChild.nextSibling.textContent }, body), said = document.createElement('div');
+  body.className = 'body'; said.className = 'said'; body.append(said); home.append(body);
+  const outs = ['Played', ...says.names].map(name => { const d = document.createElement('div'), label = document.createElement('span'), out = document.createElement('output'); label.textContent = name; d.append(label, out); said.append(d); return out; });
+  let points = CORNERS, curve = STRAIGHT, held = null, grip = null, tapped = null, at = null, asked = 0;   // held: the velocity a hand is at, and grip: the point it last took
+  const ground = el('g', {}, svg), draw = Object.fromEntries(['less', 'bars', 'more', 'last'].map(c => [c, el('path', { class:c }, svg)]));
+  const line = el('path', { class:'line' }, svg), spot = el('circle', { class:'spot', r:0 }, svg), knots = el('g', {}, svg);
+  function set(to) {
+    const next = joined(to), same = next.every((v, i) => v === curve[i]); points = to; curve = next; show();
+    if (!same) tonreto_curve(which, curve.map(v => v / TOP));
+  }
+  const place = e => { const r = svg.getBoundingClientRect(), f = svg.clientWidth / r.width; return [(e.clientX - r.left) * f, (e.clientY - r.top) * f]; };
+  svg.onpointerdown = e => {   // on a point it takes that, and anywhere else it puts one there
+    if (e.button || held !== null) return; tapped = null;
+    const [px, py] = place(e), [x, y] = [at.vx(px), at.vy(py)], far = points.map(q => Math.hypot(at.x(q[0]) - px, at.y(q[1]) - py)), near = Math.min(...far); let off = [0, 0], to = points;
+    if (near < (e.pointerType === 'touch' ? 22 : 12) * at.u) { grip = far.indexOf(near); off = [points[grip][0] - x, points[grip][1] - y]; }
+    else if (x < -4 || x > TOP + 4 || y < -8 || y > TOP + 8) { grip = null; return; }
+    else if (e.pointerType === 'touch') { tapped = [x, y]; grip = null; return; }   // put there as the finger lifts, since it may be going to scroll
+    else [to, grip] = added(points, [x, y]);
+    held = to[grip][0]; set(to); svg.setPointerCapture(e.pointerId); knots.children[grip].focus({ preventScroll:true });
+    const end = () => { if (held === null) return; held = svg.onpointermove = null; show(); };
+    svg.onpointermove = e => { if (!e.buttons) return end(); const [px, py] = place(e), to = moved(points, grip, [at.vx(px) + off[0], at.vy(py) + off[1]]); held = to[grip][0]; set(to); };
+    svg.onpointerup = svg.onpointercancel = svg.onlostpointercapture = end;
+  };
+  svg.onmousedown = e => e.preventDefault();   // or the press takes the focus back off the point
+  svg.onclick = () => { if (!tapped) return; const [to, i] = added(points, tapped); tapped = null; grip = i; set(to); knots.children[i].focus({ preventScroll:true }); };
+  svg.ondblclick = () => { if (grip !== null) set(removed(points, grip)); grip = null; }; tapTwice(svg, svg.ondblclick);
+  knots.onkeydown = e => {
+    const i = [...knots.children].indexOf(e.target), [x, y] = points[i], by = e.shiftKey ? 8 : 1, way = { ArrowUp:[0, by], ArrowDown:[0, -by], ArrowRight:[by, 0], ArrowLeft:[-by, 0] }[e.key]; let to = points, on = i;
+    if (way) to = moved(points, i, [x + way[0], y + way[1]]);
+    else if (e.key === 'Delete' || e.key === 'Backspace') to = removed(points, i);
+    else if (e.key === 'Enter') {   // another, halfway to the next
+      const j = Math.min(i, points.length - 2), v = Math.round((points[j][0] + points[j + 1][0]) / 2); if (points[j + 1][0] - points[j][0] > 1) [to, on] = added(points, [v, between(curve, v)]);
+    } else return;
+    e.preventDefault(); grip = null; set(to); knots.children[Math.min(on, to.length - 1)].focus();
+  };
+  home.querySelector('.reset').onclick = () => { grip = null; set(CORNERS); };
+  function rule() {   // the chart's lines and numbers, for the size it is
+    const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+    const u = parseFloat(getComputedStyle(svg).fontSize) / 11, l = 50 * u, b = H - 36 * u, w = W - 24 * u - l, h = b - 20 * u;
+    at = { u, x:v => l + w * v / TOP, y:v => b - h * v / TOP, vx:x => (x - l) / w * TOP, vy:y => (b - y) / h * TOP };
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); ground.replaceChildren();
+    for (const v of [0, 32, 64, 96, TOP]) {
+      el('path', { class:'grid', d:`M${at.x(v)} ${b}V${b - h}M${l} ${at.y(v)}H${l + w}` }, ground);
+      el('text', { x:at.x(v), y:b + 26 * u, 'text-anchor':'middle' }, ground).textContent = v;
+      el('text', { x:l - 17 * u, y:at.y(v) + 4 * u, 'text-anchor':'end' }, ground).textContent = v;
+    }
+    for (const c in draw) draw[c].setAttribute('stroke-width', w / TOP * (c === 'last' ? 1 : .58));
+    show();
+  }
+  function show() {
+    const v = held ?? lastNote, out = v === null ? null : between(curve, v), mine = ++asked;
+    outs[0].textContent = v === null ? '—' : Math.round(v); outs[1].textContent = v === null ? '—' : Math.round(out);
+    if (says.of && v === null) outs[2].textContent = '—';
+    else if (says.of) Promise.all([speedOf(out), speedOf(v)]).then(([a, b]) => { if (mine === asked && a && b) outs[2].textContent = says.of(a, b); });
+    if (!at) return;
+    const bar = (v, from, to) => to > from ? `M${at.x(v).toFixed(2)} ${at.y(from).toFixed(2)}V${at.y(to).toFixed(2)}` : '', bars = f => curve.map(f).join('');
+    draw.bars.setAttribute('d', bars((y, v) => bar(v, 0, Math.min(y, v)))); draw.more.setAttribute('d', bars((y, v) => bar(v, v, y))); draw.less.setAttribute('d', bars((y, v) => bar(v, y, v)));
+    if (lastNote !== null) {
+      const lands = between(curve, lastNote);
+      draw.last.setAttribute('d', bar(lastNote, 0, lands));
+      for (const [k, to] of Object.entries({ cx:at.x(lastNote), cy:at.y(lands), r:5.5 * at.u })) spot.setAttribute(k, to);
+    }
+    line.setAttribute('d', curve.map((y, v) => (v ? 'L' : 'M') + at.x(v).toFixed(2) + ' ' + at.y(y).toFixed(2)).join(''));
+    while (knots.children.length > points.length) knots.lastChild.remove();
+    while (knots.children.length < points.length) { const g = el('g', { class:'knot', role:'slider', tabindex:0, 'aria-valuemin':0, 'aria-valuemax':TOP }, knots); el('circle', { class:'reach', r:matchMedia('(pointer:coarse)').matches ? 22 : 12 }, g); el('circle', { class:'mark', r:5 }, g); }
+    points.forEach(([x, y], i) => {
+      const g = knots.children[i]; g.setAttribute('transform', `translate(${at.x(x)} ${at.y(y)}) scale(${at.u})`);
+      g.setAttribute('aria-label', `Point ${i + 1} of ${points.length}, at velocity ${x}`); g.setAttribute('aria-valuenow', Math.round(y));
+    });
+  }
+  tell(svg, { name:home.querySelector('h2').childNodes[1].textContent, about:says.about });
+  new ResizeObserver(rule).observe(svg);
+  show();
+  return { show, keep(gives) {   // the curve as the host has it
+    if (held !== null || gives.every((v, i) => Math.abs(v * TOP - curve[i]) < .002)) return;
+    const has = gives.map(v => v * TOP), to = pointsOf(has), next = joined(to); points = to; grip = null; curve = next.every((v, i) => Math.abs(v - has[i]) < .002) ? next : has; show();
+  } };
+}
+let charts = [];
+window.tonreto_struck = v => { lastNote = Math.max(0, Math.min(TOP, v * TOP)); charts.forEach(c => c.show()); };
+
+window.tonreto_show = ({ values, curves }) => {
+  const preset = Math.round(values[described.findIndex(s => s.name === 'Piano')]);
+  values.forEach((v,i) => controls[i]?.show(v, described[i].starts?.[preset] ?? described[i].start));
+  curves?.forEach((gives, c) => charts[c]?.keep(gives));
+};
+function drawPedal() {
+  const elPed = $('sustainPedal'); if (!elPed) return;
+  const down = !!(state.pedalDown || (state.keys && state.keys[176]));
+  elPed.setAttribute('aria-pressed', down ? 'true' : 'false');
+}
+if ($('sustainPedal')) {
+  const togglePedal = () => {
+    if (typeof window.tonreto_pedal !== 'function') return;
+    const next = !state.pedalDown;
+    state.pedalDown = next;
+    drawPedal();
+    window.tonreto_pedal(next);
+  };
+  $('sustainPedal').addEventListener('click', togglePedal);
+}
+window.tonreto_pedal_show = down => { state.pedalDown = !!down; drawPedal(); };
+window.tonreto_keys = keys => { state.keys = keys; drawKeys(); drawPedal(); };
+
+const kb = $('keyboard'), WHITE = [0, 2, 4, 5, 7, 9, 11], isBlack = (m) => !WHITE.includes(m % 12);
+const lights = new Map();
+// All 88 keys, or where there's no room for them as many as --keys says, from the white key --lowest up to another
+function shapeKeys() {
+  const css = getComputedStyle(kb), low = +css.getPropertyValue('--lowest') || 21, keys = MIDIS.filter(m => m >= low && m < low + (+css.getPropertyValue('--keys') || 88)), WHITES = keys.filter(m => !isBlack(m));
+  const rc = kb.getBoundingClientRect(), W = Math.max(200, Math.round(rc.width)), H = Math.max(30, Math.round(rc.height)), ww = W / WHITES.length, bh = Math.round(H * 0.62), bw = ww * 0.62;
+  kb.setAttribute('viewBox', `0 0 ${W} ${H}`); kb.replaceChildren(); lights.clear();
+  const key = (m, x, width, height, color) => {
+    el('rect', { x, width, height, style:`fill:var(--${color})`, 'data-midi':m }, kb);
+    lights.set(m, el('rect', { class:'lit', x, width, height, 'fill-opacity':0 }, kb));
+  };
+  WHITES.forEach((m, i) => key(m, i * ww + 0.5, ww - 1, H, 'ivory'));
+  for (const m of keys.filter(isBlack)) key(m, (WHITES.indexOf(m - 1) + 1) * ww - bw / 2, bw, bh, 'ebony');
+  drawKeys();
+}
+window.tonreto_shape_keys = shapeKeys;   // for a page that changes which are drawn
+function drawKeys() {
+  const k = state.keys, down = new Set(state.held.values());
+  for (const [m, lit] of lights) {
+    const i = m - 21, db = k ? k[2 * i] : 1, held = k && k[2 * i + 1] !== 1 && db <= 0 && db > -40;
+    const u = down.has(m) ? 1 : held ? Math.max(0.25, 1 + db / 40) : 0;
+    lit.setAttribute('fill-opacity', u.toFixed(2));
+  }
+}
+new ResizeObserver(shapeKeys).observe(kb);
+kb.addEventListener('pointerdown', (e) => {
+  const m = +e.target.getAttribute('data-midi'); if (!m || state.held.has(e.pointerId) || [...state.held.values()].includes(m)) return;
+  const r = e.target.getBoundingClientRect(), strength = Math.min(1, Math.max(0.1, (e.clientY - r.top) / r.height));
+  state.held.set(e.pointerId, m); tonreto_play(m, strength); drawKeys(); try { kb.setPointerCapture(e.pointerId); } catch {}
+});
+const letGo = (e) => { const m = state.held.get(e.pointerId); if (m === undefined) return; state.held.delete(e.pointerId); tonreto_play(m, 0); drawKeys(); };
+for (const over of ['pointerup', 'pointercancel', 'lostpointercapture']) kb.addEventListener(over, letGo);
+window.addEventListener('blur', () => { for (const m of state.held.values()) tonreto_play(m, 0); state.held.clear(); drawKeys(); });
+shapeKeys();
+
+tonreto_describe().then(settings => {
+  build(described = settings);
+  charts = [
+    chart(0, $('Touch'), { names:['Plays as'], about:'Matches the piano to your keyboard’s touch. Click to add a point, drag to move it, and double-click to remove it.' }),
+    chart(1, $('Gain'), { names:['As loud as', 'Gain'], about:'Changes how loud each velocity is and leaves its tone alone. Click to add a point, drag to move it, and double-click to remove it.', of:(loud, played) => say({ unit:'dB' }, 20 * Math.log10(loud / played)) }),
+  ];
+  tonreto_ready();
+});
+</script>
+</html>

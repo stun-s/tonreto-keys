@@ -1,0 +1,3 @@
+Tonreto Keys is installed.
+
+Open your DAW and look for it among your instruments, under Tonreto. If it isn't there, rescan your plugins.

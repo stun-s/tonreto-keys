@@ -1,0 +1,3 @@
+This installs Tonreto Keys VERSION for your user account, as an Audio Unit, a VST3 and a CLAP.
+
+Quit your DAW first if it's open.

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -36,6 +37,8 @@ void panel_follow(Panel *) {}
 #define SILENT 3e-5f          // a sample under -90 dB, and s of them that end the file
 #define SILENT_FOR 0.5
 #define BLOCK_MOST 512
+#define NORMAL_DB -1.0        // where --normalize has the loudest sample, dB
+#define QUIET_DB -12.0        // and the peak under which it's worth knowing of
 
 [[noreturn]] static void stop(const std::string &why) { std::cerr << "tonreto: " << why << "\n"; exit(2); }
 static std::string lower(std::string s) { for (char &c : s) c = (char)tolower((unsigned char)c); return s; }
@@ -138,6 +141,7 @@ static void help(const Keys &keys) {
     "  tonreto <in.mid or -> <out.wav> [--option value ...]\n\n"
     "Every channel plays on the one piano, but for the drums', which is left out.\n\n"
     "  --rate <Hz>     the WAV's sample rate (default 48000)\n"
+    "  --normalize     raises or lowers all of it alike, for its loudest moment to be at -1 dB\n"
     "  --help, --version\n\n"
     "The rest shape the sound. Each piano has its own defaults, and these are " + keys.text(0, 0) + "'s.\n\n";
   for (int i = 0; i < control_count(); i++) {
@@ -149,21 +153,36 @@ static void help(const Keys &keys) {
 // ---- The WAV -----------------------------------------------------------------------------------
 
 struct Wav {
-  std::ofstream out; std::string path; uint32_t rate, bytes = 0; float peak = 0;
-  Wav(const std::string &path, uint32_t rate) : out(path, std::ios::binary), path(path), rate(rate) { if (!out) stop("can't write " + path); header(); }
-  void little(uint32_t v, int n) { while (n--) { out.put((char)(v & 0xFF)); v >>= 8; } }
-  void header() { out << "RIFF"; little(36 + bytes, 4); out << "WAVEfmt "; little(16, 4); little(1, 2); little(2, 2); little(rate, 4); little(rate * 6, 4); little(6, 2); little(24, 2); out << "data"; little(bytes, 4); }
-  void add(float v) { peak = std::max(peak, std::fabs(v)); little((uint32_t)(int32_t)lround(std::clamp(v, -1.f, 1.f) * 8388607.0), 3); bytes += 3; }
-  void close() { out.seekp(0); header(); out.close(); if (!out) stop("couldn't write all of " + path); }
+  std::ofstream out; std::string path; uint32_t rate; bool normal; uint64_t samples = 0; float peak = 0;   // normal: whether it's to be normalized, for which it's written as floats until its peak is known
+  Wav(const std::string &path, uint32_t rate, bool normal) : out(path, std::ios::binary), path(path), rate(rate), normal(normal) { if (!out) stop("can't write " + path); header(); }
+  void little(std::ostream &to, uint32_t v, int n) { while (n--) { to.put((char)(v & 0xFF)); v >>= 8; } }
+  void header() { const uint32_t bytes = (uint32_t)(samples * 3); out << "RIFF"; little(out, 36 + bytes, 4); out << "WAVEfmt "; little(out, 16, 4); little(out, 1, 2); little(out, 2, 2); little(out, rate, 4); little(out, rate * 6, 4); little(out, 6, 2); little(out, 24, 2); out << "data"; little(out, bytes, 4); }
+  void whole(std::ostream &to, float v) { little(to, (uint32_t)(int32_t)lround(std::clamp(v, -1.f, 1.f) * 8388607.0), 3); }
+  void add(float v) { peak = std::max(peak, std::fabs(v)); samples++; if (normal) out.write((const char *)&v, sizeof v); else whole(out, v); }
+  // Says how many dB it was moved by. The floats are made into whole numbers in place, which are shorter and so never catch up
+  double close() {
+    const double by = normal && peak > 0 ? pow(10, NORMAL_DB / 20) / peak : 1; out.seekp(0); header(); out.close(); bool good = !!out;
+    if (normal && good) {
+      std::fstream both(path, std::ios::in | std::ios::out | std::ios::binary); std::vector<float> some(1 << 16); const int from = 44;
+      for (uint64_t at = 0; at < samples && both; at += some.size()) {
+        const size_t n = (size_t)std::min<uint64_t>(some.size(), samples - at); both.seekg((std::streamoff)(from + at * 4)); both.read((char *)some.data(), (std::streamsize)(n * 4));
+        both.seekp((std::streamoff)(from + at * 3)); for (size_t i = 0; i < n; i++) whole(both, (float)(some[i] * by));
+      }
+      both.close(); std::error_code bad; if ((good = !!both)) std::filesystem::resize_file(path, from + samples * 3, bad); good = good && !bad; peak *= (float)by;
+    }
+    if (!good) stop("couldn't write all of " + path);
+    return 20 * log10(by);
+  }
 };
 
 int main(int argc, char **argv) {
-  Keys keys; std::vector<std::string> files; std::vector<std::pair<int, double>> piano, moves; double rate = 48000;
+  Keys keys; std::vector<std::string> files; std::vector<std::pair<int, double>> piano, moves; double rate = 48000; bool normal = false;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i]; if (a == "-h" || a == "--help") { help(keys); return 0; } if (a == "--version") { std::cout << "Tonreto Keys " PLUGIN_VERSION "\n"; return 0; }
     if (a.compare(0, 2, "--")) { files.push_back(a); continue; }
     size_t is = a.find('='); std::string name = a.substr(2, is == std::string::npos ? is : is - 2), said; int setting = -1;
     for (int k = 0; k < control_count(); k++) if (option_of(control_info(k)) == name) setting = k;
+    if (name == "normalize") { if (is != std::string::npos) stop("--normalize takes no value"); normal = true; continue; }
     if (setting < 0 && name != "rate") stop("there's no --" + name + ". --help lists what there is");
     if (is != std::string::npos) said = a.substr(is + 1); else if (++i < argc) said = argv[i]; else stop("--" + name + " needs a value after it");
     if (name == "rate") { if (!number(said, &rate) || rate < 8000 || rate > 192000 || rate != (int)rate) stop("--rate takes a whole number from 8000 to 192000"); }
@@ -180,7 +199,7 @@ int main(int argc, char **argv) {
   if (!piano.empty()) keys.set(piano);
   if (!moves.empty()) keys.set(moves);
   const clap_plugin_t *p = keys.plugin; if (!p->activate(p, rate, 1, BLOCK_MOST) || !p->start_processing(p)) stop("the plugin doesn't start");
-  Wav wav(files[1], (uint32_t)rate); const int64_t late = keys.latency->get(p), ends = llround((last + RINGS) * rate), quiet_for = llround(SILENT_FOR * rate), last_at = llround(last * rate); int64_t quiet = 0; size_t next = 0;
+  Wav wav(files[1], (uint32_t)rate, normal); const int64_t late = keys.latency->get(p), ends = llround((last + RINGS) * rate), quiet_for = llround(SILENT_FOR * rate), last_at = llround(last * rate); int64_t quiet = 0; size_t next = 0;
   float left[BLOCK_MOST], right[BLOCK_MOST], *both[] = { left, right };
   for (int64_t at = 0; at - late < ends && !(at - late > last_at && quiet >= quiet_for); at += BLOCK_MOST) {
     List l; for (; next < music.events.size() && llround(music.events[next].at * rate) < at + BLOCK_MOST; next++) {
@@ -190,12 +209,13 @@ int main(int argc, char **argv) {
     if (p->process(p, &q) == CLAP_PROCESS_ERROR) stop("the plugin stopped");
     for (int i = 0; i < BLOCK_MOST; i++) {   // the plugin sounds a little late, by as much as it says, which is taken off the front
       const int64_t t = at + i - late; if (t < 0 || t >= ends) continue;
-      const float fade = (float)std::min(1.0, (ends - t) / rate); wav.add(left[i] * fade); wav.add(right[i] * fade); quiet = std::max(std::fabs(left[i]), std::fabs(right[i])) < SILENT ? quiet + 1 : 0;
+      const float fade = (float)std::min(1.0, (ends - t) / rate); wav.add(left[i] * fade); wav.add(right[i] * fade); quiet = std::max(std::fabs(left[i]), std::fabs(right[i])) < SILENT * (normal ? wav.peak : 1) ? quiet + 1 : 0;
     }
   }
-  wav.close(); p->stop_processing(p); p->deactivate(p); p->destroy(p);
-  printf("%s: %.1f s, %d note%s, peak %.1f dB\n", files[1].c_str(), wav.bytes / 6 / rate, music.notes, music.notes == 1 ? "" : "s", 20 * log10(std::max(wav.peak, 1e-9f)));
-  if (wav.peak > 1) fprintf(stderr, "tonreto: it's too loud for the file, by %.1f dB, and is clipped there. A lower --level mends it\n", 20 * log10(wav.peak));
+  const double by = wav.close(), peak = 20 * log10(std::max(wav.peak, 1e-9f)); p->stop_processing(p); p->deactivate(p); p->destroy(p);
+  printf("%s: %.1f s, %d note%s, peak %.1f dB", files[1].c_str(), wav.samples / 2 / rate, music.notes, music.notes == 1 ? "" : "s", peak);
+  if (normal) printf(", %s by %.1f\n", by < 0 ? "lowered" : "raised", fabs(by)); else printf("%s\n", peak < QUIET_DB ? " (--normalize brings it up to -1)" : "");
+  if (wav.peak > 1) fprintf(stderr, "tonreto: it's too loud for the file, by %.1f dB, and is clipped there. --normalize or a lower --level mends it\n", peak);
   if (music.outside) fprintf(stderr, "tonreto: %d of the file's notes are outside a piano's keys and weren't played\n", music.outside);
   if (music.drums) fprintf(stderr, "tonreto: %d of the file's notes are on the drum channel and weren't played\n", music.drums);
 }

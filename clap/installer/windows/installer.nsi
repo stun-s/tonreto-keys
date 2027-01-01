@@ -20,7 +20,7 @@ VIAddVersionKey ProductVersion "${VERSION}"
 VIAddVersionKey LegalCopyright "GNU GPLv3"
 
 !define MUI_COMPONENTSPAGE_NODESC
-!define MUI_COMPONENTSPAGE_TEXT_TOP "This installs ${NAME} ${VERSION}. Quit your DAW first if it's open."
+!define MUI_COMPONENTSPAGE_TEXT_TOP "This installs ${NAME} ${VERSION}. Updating? Quit your DAW first, or Windows won't let the old version be replaced."
 !define MUI_FINISHPAGE_TITLE "${NAME} is installed"
 !define MUI_FINISHPAGE_TEXT "Open your DAW and look for it among your instruments, under Tonreto. If it isn't there, rescan your plugins."
 !insertmacro MUI_PAGE_COMPONENTS

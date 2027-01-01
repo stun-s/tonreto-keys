@@ -4,6 +4,17 @@ A modeled piano plugin for macOS, Windows and Linux, as a CLAP, a VST3 and an Au
 
 This is the code for the plugin, its engine and its presets. It doesn't include the code for creating new presets.
 
+## From the command line
+
+`tonreto` plays a MIDI file into a WAV, with no DAW. This installs it, and not the plugin, on a Mac or Linux:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/stun-s/tonreto-keys/main/install-cli.sh | sh
+tonreto song.mid song.wav --piano japanese-fx-grand --strike -6
+```
+
+Every setting of the plugin is an option, which `tonreto --help` lists. That's all an LLM needs to make music with it too, since it can write the MIDI file itself.
+
 ## Building it
 
 On a Mac, with Xcode's command line tools, CMake 3.27 or later and Ninja:
@@ -20,6 +31,8 @@ On Linux it needs clang, GTK 3 and WebKitGTK 4.1 (`libgtk-3-dev` and `libwebkit2
 cd clap
 make CC=clang CXX=clang++
 ```
+
+`make cli` builds only the command-line version, into `build/tonreto`, which takes a C and C++ compiler and git and nothing else.
 
 The downloads are made by `make installer-mac` on a Mac, and by `make installer-linux` and `make installer-windows` on Ubuntu 22.04, where `installer/linux/tools.sh` and `installer/windows/tools.sh` install what each needs.
 
@@ -40,6 +53,8 @@ gh attestation verify <the file> -R stun-s/tonreto-keys
 | [`clap/`](clap) | The plugin, a CLAP that [clap-wrapper](https://github.com/free-audio/clap-wrapper) makes the VST3 and the Audio Unit from |
 | [`clap/presets.h`](clap/presets.h) | The presets: which piano each is on, its level, and where it starts the dials |
 | [`clap/panel/`](clap/panel) | The panel, one page of HTML |
+| [`clap/cli.cpp`](clap/cli.cpp) | The command-line version, which runs the plugin as a host does |
+| [`clap/test/`](clap/test) | What the sound is held to on each build |
 | [`clap/installer/`](clap/installer) | What makes the installers, by system |
 
 Every overtone of every key is up to eight dying tones that build from nothing, and a strike has a sound of its own beside them. A harder blow is brighter, no two strikes of a key are quite alike, and strings with no damper on them answer the ones that are played. The room comes last. The engine runs at 48 kHz, and Lite is the same engine at 24.

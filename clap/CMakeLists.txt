@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.27)
 set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "The oldest macOS it runs on")
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "The Macs it runs on, Apple silicon and Intel. One alone builds in half the time")
-project(tonreto-piano VERSION 0.1.1 LANGUAGES C CXX)   # the one place the version is written, which everything else reads
+project(tonreto-piano VERSION 0.1.2 LANGUAGES C CXX)   # the one place the version is written, which everything else reads
 set(CMAKE_CXX_STANDARD 17)
 set(PLUGIN_NAME "Tonreto Keys")   # what a host lists it as, and the panel and the bundles are called
 set(CMAKE_C_STANDARD 11)

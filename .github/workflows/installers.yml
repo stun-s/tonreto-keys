@@ -52,9 +52,36 @@ jobs:
           path: clap/build/tonreto-keys-*-windows.exe
           if-no-files-found: error
 
+  cli-mac:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - working-directory: clap
+        run: make cli-mac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cli-mac
+          path: clap/build/tonreto-cli-*-macos
+          if-no-files-found: error
+
+  cli-linux:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - working-directory: clap
+        run: make cli-linux
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cli-${{ matrix.runner }}
+          path: clap/build/tonreto-cli-*-linux-*
+          if-no-files-found: error
+
   release:
     if: github.ref_type == 'tag'
-    needs: [mac, linux, windows]
+    needs: [mac, linux, windows, cli-mac, cli-linux]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -66,8 +93,11 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: All three are there
-        run: test "$(ls dist | wc -l)" -eq 3 && sha256sum dist/*
+      - name: All six are there
+        run: test "$(ls dist | wc -l)" -eq 6 && sha256sum dist/*
+      - name: The command-line version's checksums, for install-cli.sh
+        working-directory: dist
+        run: sha256sum tonreto-cli-* > "tonreto-cli-${GITHUB_REF_NAME#v}-checksums.txt"
       - name: Sign a receipt for each
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:

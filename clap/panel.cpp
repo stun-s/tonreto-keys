@@ -145,6 +145,7 @@ extern "C" Panel *panel_make(Plugin *p) {
   choc::messageloop::initialise();
 #endif
   auto panel = new Panel{ p };
+  float last; panel->strikes = plugin_struck(p, &last);   // what was played before it opened isn't shown
   TRACE("make %p", panel);
   choc::ui::WebView::Options options;
   options.transparentBackground = true;   // no flash of white before the page has drawn its own ground

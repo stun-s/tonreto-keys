@@ -4,10 +4,10 @@
 <title>Tonreto Keys</title>
 <style>
   /* A rem is one design unit at 1080 × 620. The sections stretch independently. */
-  /* Every color, by what it's for, so a second block like this one is a second theme. Vermilion is the piano, teal the
-     recording of it, and amber what leaves it. Each has a color and a halo for its values, which sit in a display along
-     the foot of their section. A display is plain color on a light ground and glows only on a dark one, since a halo
-     needs darkness round it. */
+  /* Every color, by what it's for, in the light and then in the dark, which the host's window says. Vermilion is the
+     piano, teal the recording of it, and amber what leaves it. Each has a color and a halo for its values, which sit in
+     a display along the foot of their section. A display is plain color on a light ground and glows only on a dark one,
+     since a halo needs darkness round it. */
   :root {
     font-size: min(.092593vw, .16129vh);
     --paper:#e9ebe5; --ink:#1b2222; --rail:#c5c7be; --scale:#a9aaa0; --off:#b8bcb6; --focus:#537fb5;
@@ -18,6 +18,16 @@
     --studio:#235e61; --studio-lit:#235e61; --studio-halo:none;
     --field:#f7f7f0; --field-grid:#dcded5; --field-shadow:#cfd1c8;   /* a chart's ground, its lines, and what a curve takes away */
     --output:#f79056; --output-deep:#e2782c; --output-lit:#a84c0b; --output-halo:none;
+  }
+  @media (prefers-color-scheme:dark) {
+    :root {
+      --paper:#191918; --ink:#ebe9e6; --rail:#504f4d; --scale:#706f6d; --off:#706f6d; --focus:#7fb0ea;
+      --ivory:#f1eee2; --ebony:#100f0e; --display:#0b0a09;
+      --field:#0b0a09; --field-grid:#2e2c2b; --field-shadow:#363533;
+      --piano:#f2643c; --piano-lit:#ff8a5c; --piano-halo:0 0 5rem rgb(255 110 60 / .85),0 0 14rem rgb(255 90 40 / .55);
+      --studio:#5fb3aa; --studio-lit:#7fe6d6; --studio-halo:0 0 5rem rgb(70 220 200 / .8),0 0 14rem rgb(40 200 180 / .5);
+      --output:#f7a06a; --output-deep:#f7a06a; --output-lit:#ffc078; --output-halo:0 0 5rem rgb(255 170 80 / .8),0 0 14rem rgb(255 150 50 / .5);
+    }
   }
   body { --accent:var(--piano); --lit:var(--piano-lit); --halo:var(--piano-halo) }
   #EQ,#Reverb { --accent:var(--studio); --lit:var(--studio-lit); --halo:var(--studio-halo) }
@@ -412,7 +422,8 @@ tabs.forEach(t => {
 // A curve is what each of 128 velocities gives, straight from one of its points to the next. A point is a velocity and what
 // it gives, in whole numbers, and the first and last are always there. A harder key never gives less.
 const TOP = 127, CORNERS = [[0, 0], [TOP, TOP]], MANY = 24, kept = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-let lastNote = null;
+const REMEMBERS = 4000;   // ms the charts show a note for after it's played
+let lastNote = null, forgets = 0;
 const between = (curve, v) => { const i = Math.min(TOP - 1, Math.floor(v)); return curve[i] + (v - i) * (curve[i + 1] - curve[i]); };
 function joined(points) {
   let i = 0;
@@ -500,11 +511,9 @@ function chart(which, home, says) {   // says: the names of what a velocity give
     if (!at) return;
     const bar = (v, from, to) => to > from ? `M${at.x(v).toFixed(2)} ${at.y(from).toFixed(2)}V${at.y(to).toFixed(2)}` : '', bars = f => curve.map(f).join('');
     draw.bars.setAttribute('d', bars((y, v) => bar(v, 0, Math.min(y, v)))); draw.more.setAttribute('d', bars((y, v) => bar(v, v, y))); draw.less.setAttribute('d', bars((y, v) => bar(v, y, v)));
-    if (lastNote !== null) {
-      const lands = between(curve, lastNote);
-      draw.last.setAttribute('d', bar(lastNote, 0, lands));
-      for (const [k, to] of Object.entries({ cx:at.x(lastNote), cy:at.y(lands), r:5.5 * at.u })) spot.setAttribute(k, to);
-    }
+    const note = lastNote ?? 0, lands = between(curve, note), shown = lastNote !== null;
+    draw.last.setAttribute('d', shown ? bar(note, 0, lands) : '');
+    for (const [k, to] of Object.entries({ cx:at.x(note), cy:at.y(lands), r:shown ? 5.5 * at.u : 0 })) spot.setAttribute(k, to);
     line.setAttribute('d', curve.map((y, v) => (v ? 'L' : 'M') + at.x(v).toFixed(2) + ' ' + at.y(y).toFixed(2)).join(''));
     while (knots.children.length > points.length) knots.lastChild.remove();
     while (knots.children.length < points.length) { const g = el('g', { class:'knot', role:'slider', tabindex:0, 'aria-valuemin':0, 'aria-valuemax':TOP }, knots); el('circle', { class:'reach', r:matchMedia('(pointer:coarse)').matches ? 22 : 12 }, g); el('circle', { class:'mark', r:5 }, g); }
@@ -522,7 +531,8 @@ function chart(which, home, says) {   // says: the names of what a velocity give
   } };
 }
 let charts = [];
-window.tonreto_struck = v => { lastNote = Math.max(0, Math.min(TOP, v * TOP)); charts.forEach(c => c.show()); };
+function remember(v) { lastNote = v; charts.forEach(c => c.show()); }
+window.tonreto_struck = v => { clearTimeout(forgets); forgets = setTimeout(remember, REMEMBERS, null); remember(kept(v * TOP, 0, TOP)); };
 
 window.tonreto_show = ({ values, curves }) => {
   const preset = Math.round(values[described.findIndex(s => s.name === 'Piano')]);

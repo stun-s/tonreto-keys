@@ -8,13 +8,13 @@ typedef struct { int at; float to; } PresetMove;   // where a number lies among 
 static const char *const PRESET_DIAL[PRESET_DIALS] = { "Reverb", "Brightness", "Strike", "Attack", "Variation", "Sustain", "Aftersound", "Beating", "Damper time", "Sympathetic resonance", "Decay", "Wet", "Stereo width", "Low", "Mid", "High" };
 typedef struct { const char *name; int base, moves; const PresetMove *move; float dial[PRESET_DIALS]; } Preset;
 static const PresetMove PRESET_MOVES_0[] = {
-  { 190661, 1.52347f },   // gain_db
+  { 190661, -0.11782f },   // gain_db
 };
 static const PresetMove PRESET_MOVES_1[] = {
-  { 190661, 0.77123f },   // gain_db
+  { 190661, 0.82153f },   // gain_db
 };
 static const PresetMove PRESET_MOVES_2[] = {
-  { 190661, 0.9052f },   // gain_db
+  { 190661, 0.69804f },   // gain_db
 };
 static const Preset PRESET[PRESETS] = {
   { "Concert D-274", 0, 1, PRESET_MOVES_0, { 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 2.33211f, -8.17635f, 0.69718f, 0.0f, 0.0f, 0.0f } },

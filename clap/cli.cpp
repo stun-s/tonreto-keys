@@ -134,17 +134,15 @@ struct Keys {
 };
 
 static void help(const Keys &keys) {
-  std::cout << "Tonreto Keys " PLUGIN_VERSION ", a modeled piano. It plays a MIDI file into a WAV file, in stereo at 24 bits.\n\n"
-    "  tonreto <in.mid> <out.wav> [--option value ...]\n\n"
-    "  - in place of the MIDI file reads it from standard input. Every channel but the tenth, MIDI's drums, is played on\n"
-    "  the one piano, with its velocities, its tempos and the sustain pedal, controller 64. Middle C is note 60, and the\n"
-    "  keys go from 21 to 108. With no MIDI file to hand, a few lines of Python write one, with mido or pretty_midi.\n\n"
-    "  --rate <Hz>     the WAV's sample rate, 48000 if it's left out\n"
+  std::cout << "Tonreto Keys " PLUGIN_VERSION ", a modeled piano. It plays a MIDI file into a stereo, 24-bit WAV.\n\n"
+    "  tonreto <in.mid or -> <out.wav> [--option value ...]\n\n"
+    "Every channel plays on the one piano, but for the drums', which is left out.\n\n"
+    "  --rate <Hz>     the WAV's sample rate (default 48000)\n"
     "  --help, --version\n\n"
-    "The rest are the plugin's own settings, each with where it starts. Choosing a piano sets the others to where that piano has them.\n\n";
+    "The rest shape the sound. Each piano has its own defaults, and these are " + keys.text(0, 0) + "'s.\n\n";
   for (int i = 0; i < control_count(); i++) {
     const Control *c = control_info(i); std::string s = "  --" + option_of(c) + " ", about = c->about ? c->about : ""; s += std::string(s.size() < 27 ? 27 - s.size() : 1, ' ') + keys.range(i);
-    std::cout << s << " (" << keys.text(i, c->start) << ")\n" << std::string(27, ' ') << about << "\n";
+    std::cout << s << " (default " << keys.text(i, c->start) << ")\n" << std::string(27, ' ') << about << "\n";
   }
 }
 

@@ -1,47 +1,99 @@
 # Tonreto Keys
 
-A modeled piano plugin for macOS, Windows and Linux, as a CLAP, a VST3 and an Audio Unit. It has no samples: every note is worked out as it's played. Installers are under [Releases](https://github.com/stun-s/tonreto-keys/releases) here and at [tonreto.com](https://tonreto.com/).
+A modeled piano plugin for macOS, Windows and Linux. It has no samples: every note is worked out as it's played. It also comes as `tonreto`, which plays MIDI files from the command line.
 
-This is the code for the plugin, its engine and its presets. It doesn't include the code for creating new presets.
+This is the code for both, with the engine and its presets. It doesn't include the code for creating new presets.
 
-## From the command line
+## Install
 
-`tonreto` plays a MIDI file into a WAV, with no DAW. This installs it, and not the plugin, on a Mac or Linux:
+### The plugin
+
+Get the one for your system from [Releases](https://github.com/stun-s/tonreto-keys/releases) or [tonreto.com](https://tonreto.com/).
+
+| | | |
+|---|---|---|
+| macOS 11 or later | `.pkg` | Audio Unit, VST3 and CLAP |
+| Windows 10 or later | `.exe` | VST3 and CLAP |
+| Linux | `.tar.gz`, with an `install.sh` in it to run | VST3 and CLAP |
+
+The installers aren't signed with Apple or Microsoft yet, so both will warn you about them.
+
+### The command line
+
+On a Mac or Linux:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/stun-s/tonreto-keys/main/install-cli.sh | sh
+```
+
+It plays a MIDI file into a WAV, and each of the plugin's settings is an option:
+
+```bash
 tonreto song.mid song.wav --piano japanese-fx-grand --strike -6
 ```
 
-Every setting of the plugin is an option, which `tonreto --help` lists. That's all an LLM needs to make music with it too, since it can write the MIDI file itself.
-
-## Building it
-
-On a Mac, with Xcode's command line tools, CMake 3.27 or later and Ninja:
+This lists them:
 
 ```bash
-cd clap
-make          # gets what it's built with into deps/, and builds into build/plugins
-make install  # and puts the plugins in your Library
+tonreto --help
 ```
 
-On Linux it needs clang, GTK 3 and WebKitGTK 4.1 (`libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Ubuntu) as well:
+### Checking a download
+
+[GitHub builds everything in a release](.github/workflows/installers.yml) from that version's tag, and signs a receipt that says which commit each file came from. [GitHub's command line tool](https://cli.github.com/) checks a file against it:
 
 ```bash
-cd clap
-make CC=clang CXX=clang++
+gh attestation verify <file> -R stun-s/tonreto-keys
 ```
 
-`make cli` builds only the command-line version, into `build/tonreto`, which takes a C and C++ compiler and git and nothing else.
+## Build
 
-The downloads are made by `make installer-mac` on a Mac, and by `make installer-linux` and `make installer-windows` on Ubuntu 22.04, where `installer/linux/tools.sh` and `installer/windows/tools.sh` install what each needs.
+### The plugin
 
-## Checking an installer
-
-[GitHub builds the installers](.github/workflows/installers.yml) from each version's tag, and signs a receipt that says which commit each one came from. [GitHub's command line tool](https://cli.github.com/) checks a download against it:
+On a Mac, with Xcode's command line tools, CMake 3.27 or later and Ninja, this builds into `clap/build/plugins`:
 
 ```bash
-gh attestation verify <the file> -R stun-s/tonreto-keys
+make -C clap
+```
+
+And this puts the plugins in your Library:
+
+```bash
+make -C clap install
+```
+
+Linux needs clang, GTK 3 and WebKitGTK 4.1 as well, which are `clang`, `libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Ubuntu:
+
+```bash
+make -C clap CC=clang CXX=clang++
+```
+
+### The command line
+
+This takes only a C and C++ compiler and git, and builds `clap/build/tonreto`:
+
+```bash
+make -C clap cli
+```
+
+### The downloads
+
+On a Mac:
+
+```bash
+make -C clap installer-mac
+```
+
+On Ubuntu 22.04, once [`linux/tools.sh`](clap/installer/linux/tools.sh) has installed what it needs:
+
+```bash
+make -C clap installer-linux
+```
+
+And once [`windows/tools.sh`](clap/installer/windows/tools.sh) has, on the same Ubuntu:
+
+```bash
+make -C clap installer-windows
 ```
 
 ## What's here

@@ -74,7 +74,7 @@ typedef struct Made {   // engine.h names it for a native host, which holds it o
 enum { PIANO, LEVEL, ROOM_ON, SETTINGS };
 typedef struct { const char *name, *group, *unit, *choices; float lo, hi, curve, start; const char *about; } Setting;
 static const Setting SETTING[SETTINGS] = {
-  { "Piano", "Piano", "", PIANO_CHOICES, 0, PIANOS - 1, 1, 0, "Which piano plays. Each was fitted to a recording of a real one." },
+  { "Piano", "Piano", "", PIANO_CHOICES, 0, PIANOS - 1, 1, 0, "Which piano plays." },
   { "Level", "Piano", "dB", "", -24, 12, 1, 0, "Overall volume." },
   { "Reverb", "Piano", "", "Off,On", 0, 1, 1, 1, "Turns the reverb on. Off is the dry piano." },
 };

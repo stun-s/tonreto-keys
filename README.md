@@ -10,7 +10,7 @@ This is the code for both, with the engine and its presets. It doesn't include t
 
 Get the one for your system from [Releases](https://github.com/stun-s/tonreto-keys/releases) or [tonreto.com](https://tonreto.com/).
 
-| | | |
+| System | File | Plugin formats |
 |---|---|---|
 | macOS 11 or later | `.pkg` | Audio Unit, VST3 and CLAP |
 | Windows 10 or later | `.exe` | VST3 and CLAP |
@@ -23,7 +23,7 @@ The installers aren't signed with Apple or Microsoft yet, so both will warn you 
 On a Mac or Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/stun-s/tonreto-keys/main/install-cli.sh | sh
+curl -fsSL https://tonreto.com/install-cli.sh | sh
 ```
 
 It plays a MIDI file into a WAV, and each of the plugin's settings is an option:
@@ -98,7 +98,7 @@ make -C clap installer-windows
 
 ## What's here
 
-| | |
+| Path | What it is |
 |---|---|
 | [`engine/`](engine) | The piano, in C with clang's vectors and nothing else to link. [`engine.h`](engine/engine.h) has the calls a host makes |
 | [`engine/pianos.h`](engine/pianos.h) | The three pianos, some 190,000 settings each, which [`params.h`](engine/params.h) names and [`about.h`](engine/about.h) describes |

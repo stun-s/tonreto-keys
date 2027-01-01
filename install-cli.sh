@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs tonreto, Tonreto Keys' command-line version, and not the plugin, on a Mac or on Linux, with no admin rights:
-#   curl -fsSL https://raw.githubusercontent.com/stun-s/tonreto-keys/main/install-cli.sh | sh
+#   curl -fsSL https://tonreto.com/install-cli.sh | sh
 # It gets the latest release's, holds it to the release's checksums, and puts it in ~/.local/bin, or in $TONRETO_BIN.
 # TONRETO_VERSION=0.1.2 gets that version.
 set -e

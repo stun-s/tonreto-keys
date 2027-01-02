@@ -5,7 +5,7 @@
 import json, math, os, struct, subprocess, sys, tempfile, wave
 
 HERE = os.path.dirname(os.path.abspath(__file__)); LEVELS = os.path.join(HERE, 'levels.json')
-WAYS = {'Concert D-274': [], 'Japanese FX Grand': ['--piano', 'japanese-fx-grand'], 'Japanese EX Grand': ['--piano', 'japanese-ex-grand'],
+WAYS = {'German D Grand': [], 'Japanese CF Grand': ['--piano', 'japanese-cf-grand'], 'Japanese EX Grand': ['--piano', 'japanese-ex-grand'],
         'Lite mode': ['--lite-mode', 'on'], 'settings moved': ['--strike', 'off', '--sustain', '1.5', '--brightness', '4', '--reverb', 'off', '--high', '-6']}
 # Both ends of the keyboard, soft and hard, a key struck again as it rings, and the pedal: ms from the start, ms held, key and velocity
 NOTES = (0, 900, 60, 64), (300, 600, 64, 40), (600, 300, 67, 100), (1000, 500, 21, 90), (1200, 300, 108, 110), (1500, 200, 36, 50), (1700, 200, 43, 60), (1900, 200, 51, 70), \

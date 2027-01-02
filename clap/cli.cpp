@@ -104,7 +104,7 @@ static clap_input_events_t events_of(List *l) {
   return { l, [](const clap_input_events_t *e) -> uint32_t { auto l = (List *)e->ctx; return (uint32_t)(l->midi.size() + l->moves.size()); },
            [](const clap_input_events_t *e, uint32_t i) -> const clap_event_header_t * { auto l = (List *)e->ctx; return i < l->moves.size() ? &l->moves[i].header : &l->midi[i - l->moves.size()].header; } };
 }
-static std::string slug(std::string s) { s = lower(s); std::replace(s.begin(), s.end(), ' ', '-'); return s; }   // Japanese FX Grand as japanese-fx-grand
+static std::string slug(std::string s) { s = lower(s); std::replace(s.begin(), s.end(), ' ', '-'); return s; }   // Japanese CF Grand as japanese-cf-grand
 static std::string option_of(const Control *c) { return slug(c->name); }
 static std::vector<std::string> choices_of(const Control *c) { std::vector<std::string> all; std::istringstream from(c->choices); std::string one; while (std::getline(from, one, ',')) all.push_back(slug(one)); return all; }
 
@@ -127,7 +127,7 @@ struct Keys {
     for (size_t k = 0; k < all.size(); k++) { if (all[k] == want) return (double)k; if (!want.empty() && all[k].find(want) != std::string::npos) { found = (int)k; many++; } }
     if (many == 1) return found;
     if (all.empty() && c->off && want == "off") return c->lo;
-    if (all.empty() && number(said, &v) && v >= c->lo && v <= c->hi) return v;
+    if (all.empty() && number(said, &v) && (float)v >= c->lo && (float)v <= c->hi) return v;   // as floats, which the limits are, so 0.3 is no less than 0.3
     stop("--" + option_of(c) + " takes " + range(i) + ", and not \"" + said + "\"");
   }
   void set(const std::vector<std::pair<int, double>> &to) {
@@ -196,7 +196,10 @@ int main(int argc, char **argv) {
   const Music music = from_midi(from); if (!music.notes) stop("there are no notes in " + its);
   const double last = music.events.back().at; if ((last + RINGS) * rate * 6 > WAV_MOST) stop("it's too long for a WAV file. At " + std::to_string((int)rate) + " Hz one holds " + std::to_string((int)(WAV_MOST / 6 / rate / 60)) + " minutes");
 
-  if (!piano.empty()) keys.set(piano);
+  if (!piano.empty()) {   // a piano chosen as a host chooses it leaves the dials where they are, so its own are set with it
+    const auto [at, its_own] = piano.back(); for (int i = 0; i < control_count(); i++) if (i != at) piano.push_back({ i, preset_start((int)its_own, i) });
+    keys.set(piano);
+  }
   if (!moves.empty()) keys.set(moves);
   const clap_plugin_t *p = keys.plugin; if (!p->activate(p, rate, 1, BLOCK_MOST) || !p->start_processing(p)) stop("the plugin doesn't start");
   Wav wav(files[1], (uint32_t)rate, normal); const int64_t late = keys.latency->get(p), ends = llround((last + RINGS) * rate), quiet_for = llround(SILENT_FOR * rate), last_at = llround(last * rate); int64_t quiet = 0; size_t next = 0;

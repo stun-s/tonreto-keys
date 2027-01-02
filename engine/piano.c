@@ -100,7 +100,8 @@ typedef struct Engine {   // engine.h names it for a native host, which holds it
   float fresh[2][BLOCK], leaving[2][BLOCK];   // the newest block made, and what's already owed to the next
   float out[2][BLOCK];                        // what render last handed out
   int handed;                                 // how much of the newest block has been handed out
-  int pedal_down, hearing_room, roomed;
+  int pedal_down, hearing_room, roomed, giving;   // giving: whether a damped note may still have strings to give what they took
+  unsigned char down[88]; int downs[88]; long freed[88];   // whether each key is down, whether or not it still sounds, which note has it down, as the host calls it, and when its damper last came off
   float settings[SETTINGS];
   Waiting waiting[WAITING];
   int waiting_count;
@@ -203,7 +204,7 @@ void engine_start(Engine *e, Made *m) { __builtin_memset(e, 0, sizeof *e); begin
 
 // Nothing sounding or waiting, and everything that rings starting again from rest.
 static void silence(Engine *e) {
-  e->waiting_count = 0; e->loud = e->lately = 0;
+  e->waiting_count = 0; e->loud = e->lately = 0; __builtin_memset(e->down, 0, sizeof e->down);
   __builtin_memset(e->voices, 0, sizeof e->voices); __builtin_memset(e->strikes, 0, sizeof e->strikes); __builtin_memset(&e->answering, 0, sizeof e->answering);
   __builtin_memset(&e->room, 0, sizeof e->room); __builtin_memset(e->leaving, 0, sizeof e->leaving);
 }
@@ -270,7 +271,11 @@ static void fade_out(Engine *e, Voice *v) {
   if (v->strike) v->strike->on = 0;
   v->on = 0; v->strike = 0;
 }
-static void let_go(Voice *v) { if (!v->damped) v->lands = 1; }
+// Whether a key's damper is off its strings: it has none, or the pedal or the key itself is down
+static int is_off(const Engine *e, int key) { return key + 21 >= DAMPERS_END || e->pedal_down || e->down[key]; }
+// The notes yet to push the strings of a key whose damper has come down don't
+static void spare(Engine *e) { Answering *g = &e->answering; for (int n = 0; n < g->waiting; n++) for (int q = 0; q < 88; q++) if (!is_off(e, q)) g->push[n].keys[q] = 0; }
+static void key_rises(Engine *e, int key) { e->down[key] = 0; if (!e->pedal_down) spare(e); }
 // How quiet a string that answers is when it's left out: QUIET of the loudest struck of late, which comes down some 13 dB a second so that a soft note after
 // a loud chord is answered, but by no more than 20 dB, or strings would ring on until their numbers grew so small that an Intel works them slowly
 static double strings_floor(const Engine *e) { return QUIET * (e->lately > 0.1 * e->loud ? e->lately : 0.1 * e->loud); }
@@ -279,6 +284,31 @@ static Push *push_waiting(Engine *e) {   // room for one more. With none, the ol
   Answering *g = &e->answering;
   if (g->waiting == PUSHES) { for (int n = 1; n < PUSHES; n++) g->push[n - 1] = g->push[n]; g->waiting--; }
   return &g->push[g->waiting++];
+}
+// Brings down a voice's damper. The strings of keys still off theirs are to ring on with what they took from it
+static void let_go(Engine *e, Voice *v) {
+  if (v->damped || v->lands) return;
+  v->lands = 1; if (v->gives || v->key + 21 >= DAMPERS_END) return;
+  for (int q = 0; q < 88; q++) if (q != v->key && e->down[q]) { v->gives = 1; v->gone = e->clock; v->lasted = v->t - v->lead; e->giving = 1; break; }
+}
+// Gives them it, the loudest GIVEN notes a block, since a pedal coming up may damp hundreds at once. All are heard for far longer than that takes
+#define GIVEN 3
+static void give(Engine *e) {
+  for (int n = 0; n < GIVEN && e->giving && e->answering.waiting < PUSHES / 2; n++) {
+    Voice *v = 0; for (int i = 0; i < VOICES; i++) { Voice *w = &e->voices[i]; if (w->on && w->gives == 1 && (!v || w->now > v->now)) v = w; }
+    if (!v) { e->giving = 0; return; }
+    v->gives = 2; double lasted = (double)v->lasted / SR; int any = 0; unsigned char keys[88]; float off[88];
+    for (int q = 0; q < 88; q++) { double s = (double)(v->gone - e->freed[q]) / SR; keys[q] = e->down[q] && s > 0; off[q] = (float)(s < lasted ? s : lasted); any |= keys[q]; }
+    if (!any || lasted <= 0) continue;
+    Push *p = push_waiting(e); push_with(p, &v->drive, 0, (float)(LEAST * strings_floor(e))); p->damped = 1; p->blow = 0; p->next = 0; p->from = v->gone; p->lasted = lasted; __builtin_memcpy(p->keys, keys, sizeof keys); __builtin_memcpy(p->off, off, sizeof off);
+  }
+}
+// Every note whose key is held sets ringing the strings of `keys` [88], whose dampers have just been lifted off.
+static void lifted(Engine *e, const unsigned char *keys) {
+  for (int i = 0; i < VOICES && e->made->ready; i++) {
+    const Voice *v = &e->voices[i]; if (!v->on || !v->held) continue;
+    Push *p = push_waiting(e); push_with(p, &v->drive, v->t - v->lead, (float)(LEAST * strings_floor(e))); p->blow = 0; p->next = 0; p->from = e->clock; __builtin_memcpy(p->keys, keys, sizeof p->keys);
+  }
 }
 // Strikes a key now, with the pedal as it is. With every voice sounding, the longest let go makes way, or failing that the
 // one struck longest ago, faded out across the block. A voice takes all it needs of the Made as it's struck.
@@ -299,11 +329,13 @@ static void strike_now(Engine *e, const Waiting *w) {
   v->id = w->id; v->lead = w->lead; if (v->loudest > e->loud) e->loud = v->loudest;
   if (v->loudest > e->lately) e->lately = v->loudest;
   for (int i = 0; i < VOICES; i++) if (voices[i].on && voices[i].since < v->loudest) voices[i].since = v->loudest;
-  Push *p = push_waiting(e); push_with(p, &v->drive, 0, (float)(LEAST * strings_floor(e))); p->blow = 1; p->next = 0; p->to = e->pedal_down ? m->kept.strings.count : m->kept.strings.open; p->from = e->clock + w->lead; __builtin_memcpy(p->ways, ways, sizeof ways);
-  if (w->up) { v->held = 0; if (!e->pedal_down) let_go(v); }
+  Push *p = push_waiting(e); push_with(p, &v->drive, 0, (float)(LEAST * strings_floor(e))); p->blow = 1; p->next = 0; p->from = e->clock + w->lead; __builtin_memcpy(p->ways, ways, sizeof ways); for (int q = 0; q < 88; q++) p->keys[q] = (unsigned char)is_off(e, q);
+  if (w->up) { v->held = 0; if (!e->pedal_down) let_go(e, v); key_rises(e, v->key); }
 }
 static void begin_waiting(Engine *e) {
-  int kept = 0;
+  int kept = 0, any = 0; unsigned char keys[88] = { 0 };
+  for (int n = 0; n < e->waiting_count; n++) if (!e->waiting[n].hold) { int q = e->waiting[n].midi - 21; if (!is_off(e, q)) keys[q] = 1, any = 1, e->freed[q] = e->clock; e->down[q] = 1; e->downs[q] = e->waiting[n].id; }
+  if (any) lifted(e, keys);   // all struck in this block are down before any is, so each pushes the others' strings as it's struck
   for (int n = 0; n < e->waiting_count; n++) if (e->waiting[n].hold) { e->waiting[kept] = e->waiting[n]; e->waiting[kept++].hold = 0; } else strike_now(e, &e->waiting[n]);
   e->waiting_count = kept;
 }
@@ -316,11 +348,9 @@ static void push_strings(Engine *e) {
   for (int n = 0; n < g->waiting; n++) {
     Push *p = &g->push[n]; double late = (double)(e->clock - p->from) / SR;
     if (late >= 0) {
-      if (p->next < S->open) { int to = p->to < S->open ? p->to : S->open; strings_push(g, S, p, p->next, to, late, inside(e->made->piano.L.free.lift, PARAM_free_lift), floor); p->next = to; }
-      int left = (p->to - p->next) / 4, now = left < spend ? left : spend;
-      if (now > 0) { strings_push(g, S, p, p->next, p->next + 4 * now, late, inside(e->made->piano.L.free.lift, PARAM_free_lift), floor); p->next += 4 * now; spend -= now; }
+      spend -= strings_push(g, S, p, spend, late, inside(e->made->piano.L.free.lift, PARAM_free_lift), floor);
     }
-    if (p->next < p->to) { if (kept != n) g->push[kept] = *p; kept++; }
+    if (p->next < S->count) { if (kept != n) g->push[kept] = *p; kept++; }
   }
   g->waiting = kept;
 }
@@ -329,23 +359,23 @@ void engine_strike_key(Engine *e, int midi, float speed) { if (e->made->ready &&
 // Lets a key go at the start of the next block. Its damper comes down then, or when the pedal comes up if it's down.
 void engine_key_up(Engine *e, int midi) {
   Voice *voices = e->voices;
-  for (int v = 0; v < VOICES; v++) if (voices[v].on && voices[v].held && voices[v].key == midi - 21) { voices[v].held = 0; if (!e->pedal_down) let_go(&voices[v]); }
+  for (int v = 0; v < VOICES; v++) if (voices[v].on && voices[v].held && voices[v].key == midi - 21) { voices[v].held = 0; if (!e->pedal_down) let_go(e, &voices[v]); }
+  if (midi >= 21 && midi <= 108) key_rises(e, midi - 21);
   for (int n = 0; n < e->waiting_count; n++) if (e->waiting[n].midi == midi) e->waiting[n].up = 1;
 }
 // Puts the pedal down or lets it up at the start of the next block. Putting it down lifts the dampers of the keys that
 // have been let go off again, or keeps one that hasn't come down yet from coming down, and frees every other string to
-// answer the notes whose keys are held. Letting it up brings down the dampers of every key that's been let go, and stops
-// the strings that were answering.
+// answer the notes whose keys are held. Letting it up brings down the dampers of every key that isn't held, and stops
+// their strings answering.
 void engine_pedal(Engine *e, int down) {
-  Voice *voices = e->voices; const Strings *S = &e->made->kept.strings; Answering *g = &e->answering;
+  Voice *voices = e->voices; unsigned char keys[88]; for (int q = 0; q < 88; q++) { keys[q] = (unsigned char)!is_off(e, q); if (down && keys[q]) e->freed[q] = e->clock; }
   e->pedal_down = down;
   for (int v = 0; v < VOICES; v++) if (voices[v].on) {
-    if (!down) { if (!voices[v].held) let_go(&voices[v]); voices[v].lifts = 0; continue; }
+    if (!down) { if (!voices[v].held) let_go(e, &voices[v]); voices[v].lifts = 0; continue; }
     if (voices[v].damped) voices[v].lifts = 1;
     voices[v].lands = 0;
-    if (voices[v].held && e->made->ready) { Push *p = push_waiting(e); push_with(p, &voices[v].drive, voices[v].t - voices[v].lead, (float)(LEAST * strings_floor(e))); p->blow = 0; p->next = S->open; p->to = S->count; p->from = e->clock; }
   }
-  if (!down) for (int n = 0; n < g->waiting; n++) if (g->push[n].to > S->open) g->push[n].to = g->push[n].next < S->open ? S->open : g->push[n].next;
+  if (down) lifted(e, keys); else spare(e);
 }
 
 // Makes the next block of sound into fresh.
@@ -359,7 +389,7 @@ static void block(Engine *e) {
     Voice *v = &e->voices[i]; double floor = QUIET * (v->loudest > v->since ? v->loudest : v->since), most = v->floor * RISES; v->floor = floor < most ? floor : most; v->since *= FADES;
     voice_into(v, fresh, leaving);
   }
-  if (m->ready) { push_strings(e); strings_block(&e->answering, &m->kept.strings, !e->pedal_down, (float)strings_floor(e), fresh); }
+  if (m->ready) { give(e); push_strings(e); unsigned char off[88]; for (int q = 0; q < 88; q++) off[q] = (unsigned char)is_off(e, q); strings_block(&e->answering, &m->kept.strings, off, (float)strings_floor(e), fresh); }
   e->loud *= FADES; e->lately *= 1 - 192.0 / SR; e->clock += BLOCK;
   if (!e->hearing_room) return;
   // The dry piano's sides narrowed or widened, then through the room and the color if the room's on, and at the track's level and the player's
@@ -418,13 +448,14 @@ void engine_note_on(Engine *e, int id, float hz, float velocity, float gain) { e
 // A key comes up. Its damper comes down unless the pedal is holding it, or it's one of the top keys, which have none.
 void engine_note_off(Engine *e, int id) {
   Voice *voices = e->voices;
-  for (int v = 0; v < VOICES; v++) if (voices[v].on && voices[v].held && voices[v].id == id) { voices[v].held = 0; if (!e->pedal_down) let_go(&voices[v]); }
+  for (int v = 0; v < VOICES; v++) if (voices[v].on && voices[v].held && voices[v].id == id) { voices[v].held = 0; if (!e->pedal_down) let_go(e, &voices[v]); }
+  for (int q = 0; q < 88; q++) if (e->down[q] && e->downs[q] == id) key_rises(e, q);
   for (int n = 0; n < e->waiting_count; n++) if (e->waiting[n].id == id) e->waiting[n].up = 1;
 }
 // The right pedal, down for anything over a half.
 void engine_set_pedal(Engine *e, float down) { if ((down >= 0.5f) != e->pedal_down) engine_pedal(e, down >= 0.5f); }
 // Everything sounding is faded out across the next block, and nothing waiting is struck.
-void engine_all_off(Engine *e) { for (int v = 0; v < VOICES; v++) if (e->voices[v].on) fade_out(e, &e->voices[v]); e->waiting_count = 0; }
+void engine_all_off(Engine *e) { for (int v = 0; v < VOICES; v++) if (e->voices[v].on) fade_out(e, &e->voices[v]); e->waiting_count = 0; __builtin_memset(e->down, 0, sizeof e->down); spare(e); }
 float *engine_settings(Engine *e) { return e->settings; }
 // A preset for each piano compiled in, at its own level with its room.
 void engine_preset_load(Engine *e, int i) { for (int k = 0; k < SETTINGS; k++) e->settings[k] = SETTING[k].start; e->settings[PIANO] = (float)clip(i, 0, PIANOS - 1); }

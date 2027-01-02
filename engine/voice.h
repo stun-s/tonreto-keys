@@ -26,6 +26,7 @@ typedef struct {
   long t;                // samples since it was struck
   int held;              // whether its key is still down
   int lands, lifts, damped;   // whether its damper comes down, or is lifted off, at the start of the next block, and whether it's down
+  int gives; long gone, lasted;   // 1 from when it's damped until the strings that ring on with what they took from it have been given it, 2 once they have, the engine's clock as it was, and samples from its strike to then
   Tones tones;
   Strike *strike;        // its strike's own sound, while that lasts
   Drive drive;
@@ -60,7 +61,7 @@ static void voice_strike(Voice *v, const Params *L, const Key *k, double speed, 
   v->on = 1; v->key = q; v->held = 1; v->strike = strike; d->key = q; d->tones = A_TONES;
   for (int n = 0; n < k->sounding; n++) {
     double hz = k->hz[n] * ratio; if (hz >= HEARD_TOP) continue;
-    d->sounding = n + 1;
+    d->sounding = n + 1; d->stop[n] = (float)k->damp[n];
     int pi = k->pitch_i[n]; double pw = k->pitch_w[n], pm = 1 - pw;
     double start = held_within(L, VARY_START, pi, pw, start_p[pi] * pm + start_p[pi + 1] * pw + (n < VARY_COUNTED ? start_n[n] : 0));
     double linger = held_within(L, VARY_LINGER, pi, pw, linger_p[pi] * pm + linger_p[pi + 1] * pw + (n < VARY_COUNTED ? linger_n[n] : 0));
@@ -102,7 +103,7 @@ static void voice_block(Voice *v, float (*out)[BLOCK]) {
 }
 // The note's tones as they stand t samples on, those over `least`, for the strings to be pushed with
 static void push_with(Push *p, const Drive *d, long t, float least) {
-  double at = (double)t / SR; int count = 0, o = 0; p->key = d->key;
+  double at = (double)t / SR; int count = 0, o = 0; p->key = d->key; p->damped = 0;
   for (int n = 0; n < d->sounding; n++) {
     double size = 0, fall = 0, hz = 0; p->first[o] = count; p->gone[o].fall = 0;
     for (int j = 0; j < d->tones; j++) {
@@ -114,7 +115,7 @@ static void push_with(Push *p, const Drive *d, long t, float least) {
     if (count == p->first[o] && p->gone[o].fall == 0) continue;
     double re = 0, im = 0, more_re = 0, more_im = 0; if (size > 0) { fall /= size; hz /= size; }
     for (int k = p->first[o]; k < count; k++) { double a = p->fall[k] - fall, b = TAU * (p->hz[k] - hz); re += p->re[k]; im += p->im[k]; more_re += a * p->re[k] + b * p->im[k]; more_im += a * p->im[k] - b * p->re[k]; }
-    p->all[o].re = (float)re; p->all[o].im = (float)im; p->all[o].more_re = (float)more_re; p->all[o].more_im = (float)more_im; p->all[o].fall = (float)fall; p->all[o].hz = (float)hz; o++;
+    p->stop[o] = (float)(d->stop[n] > 1 ? d->stop[n] : 1); p->all[o].re = (float)re; p->all[o].im = (float)im; p->all[o].more_re = (float)more_re; p->all[o].more_im = (float)more_im; p->all[o].fall = (float)fall; p->all[o].hz = (float)hz; o++;
   }
   p->overtones = o; p->first[o] = count; p->count = count;
 }

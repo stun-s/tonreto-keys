@@ -2,6 +2,11 @@
 
 A modeled piano plugin for macOS, Windows and Linux. It has no samples: every note is worked out as it's played. It also comes as `tonreto`, which plays MIDI files from the command line.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/panel-dark.png">
+  <img src=".github/panel-light.png" width="964" alt="The plugin's panel: dials for the hammers, dampers, strings, EQ, reverb and output, over a keyboard">
+</picture>
+
 This is the code for both, with the engine and its presets. It doesn't include the code for creating new presets.
 
 ## Install
@@ -29,7 +34,7 @@ curl -fsSL https://tonreto.com/install-cli.sh | sh
 It plays a MIDI file into a WAV, and each of the plugin's settings is an option:
 
 ```bash
-tonreto song.mid song.wav --piano japanese-fx-grand --strike -6
+tonreto song.mid song.wav --piano japanese-cf-grand --strike -6
 ```
 
 This lists them:

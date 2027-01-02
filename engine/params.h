@@ -214,4 +214,8 @@ static const float STRUCK[12] = { 1.3650000095367432f, 0.29899999499320984f, 0.3
 #define ANSWER_TOP 4000.0   // Hz, the highest string that answers
 #define ANSWER_NEAR 25.0   // Hz within which a string lies too near a sounding overtone to answer it
 #define ANSWER_UP 0.015   // s an answer takes to build
+static const float RINGS[2][6] = { { 0.955079972743988f, 0.7575299739837646f, 0.21649999916553497f, 0.22808000445365906f, 0.36329999566078186f, -0.5411499738693237f }, { -0.6524999737739563f, 0.5679799914360046f, 0.18810999393463135f, 0.4498800039291382f, 0.4649699926376343f, -0.36987000703811646f } };   // how fast a string that answers falls, its quick part and its slow one: the log of 1/s as a number, key, pitch, pitch squared, key squared and the two together, as single notes of five pianos do
+#define SLOW_BESIDE (-6.0)   // dB its slow part starts at beside its quick one
+#define LOW_MOST 6.0   // dB more at most that low ones answer, which brings a preset's to what they give the bridge
+#define KEEPS (-6.0)   // dB, how much of what it took from a note near its pitch it keeps once that's damped
 #define ROOM_CROSSFEED 4.0   // the logit of how much the tail mixes left and right
